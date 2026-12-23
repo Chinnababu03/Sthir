@@ -59,6 +59,7 @@ export interface FinoraKpiSnapshot {
     cardCount: number
     totalLimit: number
     currentBill: number
+    unbilledSpend: number
     estimateOutstanding: number
     monthSpend: number
     totalOutstanding: number
@@ -185,6 +186,7 @@ export function validateFinoraKpiResponse(raw: unknown): FinoraKpiPayload | null
       cardCount: intNonNeg(cd.cardCount),
       totalLimit: Math.max(0, num(cd.totalLimit)),
       currentBill: Math.max(0, num(cd.currentBill)),
+      unbilledSpend: Math.max(0, num(cd.unbilledSpend)),
       estimateOutstanding: Math.max(0, num(cd.estimateOutstanding)),
       monthSpend: Math.max(0, num(cd.monthSpend)),
       totalOutstanding: Math.max(0, num(cd.totalOutstanding)),

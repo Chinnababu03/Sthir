@@ -1,0 +1,8 @@
+-- Dynamic credit-card billing cycle calculation from Finora's own `billing_cutoff_day`
+-- (zero hardcoded card names; works for every Finora user).
+-- Applied live via `finora_card_billing_cycles` on sanctuary.get_finora_kpis(text).
+-- Adds `cards.unbilledSpend` alongside exact cycle-billed `cards.currentBill`.
+-- For target month M:
+--   Billed (cycle M)  = transactions where txn_date >= prev_cutoff AND txn_date < curr_cutoff
+--   Unbilled (next)   = transactions where txn_date >= curr_cutoff AND txn_date < next_cutoff
+--   Total exposure    = greatest(billed + unbilled, month_cc_spend, estimate_outstanding)
