@@ -7,7 +7,6 @@ import { VantaBackdrop } from '@/components/layout/VantaBackdrop'
 import { SegmentedPill } from '@/components/ui/segmented-pill'
 import type { PillarStatus } from '@/lib/gamification'
 import { prefersReducedMotion } from '@/lib/motion'
-import { useAuth } from '@/store/AuthContext'
 
 type AuthTab = 'signin' | 'signup'
 type AuthStep = 'entry' | 'verify'
@@ -59,7 +58,6 @@ function extractErrorMessage(err: unknown, fallback: string): string {
  * badges, or legacy branding — pure Pearl Frost + animated Cairn identity.
  */
 export function AuthScreen() {
-  const { enterGuestMode } = useAuth()
   const { signIn, fetchStatus: signInFetch } = useSignIn()
   const { signUp, fetchStatus: signUpFetch } = useSignUp()
 
@@ -71,7 +69,6 @@ export function AuthScreen() {
   const [busy, setBusy] = useState(false)
   const [googleBusy, setGoogleBusy] = useState(false)
   const [cooldown, setCooldown] = useState(0)
-  const [highlightedPillar, setHighlightedPillar] = useState<PillarStatus['id'] | null>(null)
 
   const shellRef = useRef<HTMLDivElement | null>(null)
   const cairnWrapRef = useRef<HTMLDivElement | null>(null)
@@ -346,39 +343,8 @@ export function AuthScreen() {
           <div className="relative z-10 my-6 flex flex-col items-center justify-center lg:my-4">
             <div ref={cairnWrapRef}>
               <div ref={cairnFloatRef}>
-                <CairnIllustration
-                  pillars={SHOWCASE_PILLARS}
-                  highlightedPillar={highlightedPillar}
-                />
+                <CairnIllustration pillars={SHOWCASE_PILLARS} />
               </div>
-            </div>
-
-            {/* Interactive 4-stone legend */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              {SHOWCASE_PILLARS.map((pillar) => {
-                const active = highlightedPillar === pillar.id
-                return (
-                  <button
-                    key={pillar.id}
-                    type="button"
-                    onMouseEnter={() => setHighlightedPillar(pillar.id)}
-                    onMouseLeave={() => setHighlightedPillar(null)}
-                    onFocus={() => setHighlightedPillar(pillar.id)}
-                    onBlur={() => setHighlightedPillar(null)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all cursor-default ${
-                      active
-                        ? 'border-cream-300 bg-cream-50/90 text-brown-700 shadow-soft'
-                        : 'border-white/70 bg-white/45 text-[var(--ink-muted)] hover:bg-white/75 hover:text-brown-700'
-                    }`}
-                  >
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: pillar.color }}
-                    />
-                    {pillar.label}
-                  </button>
-                )
-              })}
             </div>
           </div>
 
@@ -585,16 +551,6 @@ export function AuthScreen() {
 
               {/* Invisible bot-protection mount required for sign-up flows */}
               <div id="clerk-captcha" className="mt-2 flex justify-center" />
-            </div>
-
-            <div className="mt-6 border-t border-cream-300/60 pt-4 text-center">
-              <button
-                type="button"
-                onClick={enterGuestMode}
-                className="text-xs font-medium text-[var(--ink-muted)] underline-offset-4 transition-colors hover:text-brown-700 hover:underline cursor-pointer"
-              >
-                Continue locally without an account
-              </button>
             </div>
           </div>
         </div>
