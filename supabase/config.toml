@@ -1,0 +1,33 @@
+# Sanctuary — Supabase Local Development Configuration
+# Link to a hosted project with: npx supabase link --project-ref <your-project-ref>
+project_id = "sanctuary"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["sanctuary"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173", "http://127.0.0.1:5173"]
+jwt_expiry = 3600
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+
+[auth.third_party.clerk]
+enabled = true
+domain = "enjoyed-mink-8728.clerk.accounts.dev"

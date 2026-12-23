@@ -1,0 +1,542 @@
+import {
+  CreditCard,
+  Landmark,
+  RefreshCw,
+  ShieldCheck,
+  Target,
+  TrendingUp,
+  Wallet,
+} from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { useRouteMotion } from '@/hooks/useRouteMotion'
+import {
+  computeFinoraDerivedMetrics,
+  fetchFinoraKpis,
+  type FinoraKpiPayload,
+} from '@/lib/finoraKpis'
+import { formatFullDate, formatINR, formatMonthYear } from '@/lib/format'
+import { cn } from '@/lib/utils'
+
+const CAT_COLORS = [
+  '#5c9164',
+  '#3b82b6',
+  '#d98a4e',
+  '#8565b8',
+  '#d9a441',
+  '#cf6f94',
+  '#7b808c',
+]
+
+interface FinoraKpiBoardProps {
+  yearMonthKey: string
+  monthDate: Date
+  signedIn: boolean
+  onSwitchToLocal: () => void
+  onLinkStatus?: (linked: boolean) => void
+}
+
+export function FinoraKpiBoard({
+  yearMonthKey,
+  monthDate,
+  signedIn,
+  onSwitchToLocal,
+  onLinkStatus,
+}: FinoraKpiBoardProps) {
+  const [loading, setLoading] = useState(signedIn)
+  const [error, setError] = useState('')
+  const [payload, setPayload] = useState<FinoraKpiPayload | null>(null)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+
+  const load = useCallback(async () => {
+    if (!signedIn) {
+      setPayload({ linked: false })
+      setLoading(false)
+      onLinkStatus?.(false)
+      return
+    }
+    setLoading(true)
+    setError('')
+    const res = await fetchFinoraKpis(yearMonthKey)
+    setLoading(false)
+    if (!res.ok) {
+      setError(res.error ?? 'Could not load Finora KPIs.')
+      setPayload(null)
+      return
+    }
+    setPayload(res.data ?? { linked: false })
+    onLinkStatus?.(res.data?.linked === true)
+  }, [signedIn, yearMonthKey, onLinkStatus])
+
+  useEffect(() => {
+    if (!signedIn) return
+    let cancelled = false
+    async function run() {
+      const res = await fetchFinoraKpis(yearMonthKey)
+      if (cancelled) return
+      if (!res.ok) {
+        setError(res.error ?? 'Could not load Finora KPIs.')
+        setPayload(null)
+        setLoading(false)
+        return
+      }
+      setError('')
+      setPayload(res.data ?? { linked: false })
+      setLoading(false)
+      onLinkStatus?.(res.data?.linked === true)
+    }
+    void run()
+    return () => {
+      cancelled = true
+    }
+  }, [signedIn, yearMonthKey, onLinkStatus])
+
+  useRouteMotion(rootRef, [payload?.linked, yearMonthKey])
+
+  if (!signedIn) {
+    return (
+      <Card className="p-6 sm:p-8 space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-deep)]">
+            <Landmark size={18} />
+          </div>
+          <div>
+            <h2 className="font-serif text-xl text-brown-700">Connect Finora KPIs</h2>
+            <p className="mt-1 text-sm text-[var(--ink-muted)]">
+              Sign in with your account to view your read-only Finora KPI board, or use the built-in Local Tracker right here without an account.
+            </p>
+          </div>
+        </div>
+        <Button onClick={onSwitchToLocal}>Open Local Tracker</Button>
+      </Card>
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite">
+        <div className="glass-card h-36 animate-pulse rounded-3xl sm:col-span-2 lg:col-span-3" />
+        <div className="glass-card h-36 animate-pulse rounded-3xl" />
+        <div className="glass-card h-36 animate-pulse rounded-3xl" />
+        <div className="glass-card h-36 animate-pulse rounded-3xl" />
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <Card className="p-6 text-center space-y-3">
+        <p className="text-sm font-medium text-brown-700">Finora KPI summary unavailable</p>
+        <p className="text-xs text-[var(--ink-muted)]">{error}</p>
+        <div className="flex justify-center gap-2">
+          <Button variant="soft" size="sm" onClick={() => void load()}>
+            <RefreshCw size={14} /> Retry
+          </Button>
+          <Button variant="subtle" size="sm" onClick={onSwitchToLocal}>
+            Use Local Tracker
+          </Button>
+        </div>
+      </Card>
+    )
+  }
+
+      if (!payload || !payload.linked) {
+    return (
+      <Card className="p-6 sm:p-8 space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-deep)]">
+            <Landmark size={18} />
+          </div>
+          <div>
+            <h2 className="font-serif text-xl text-brown-700">Finora KPI sync not linked</h2>
+            <p className="mt-1 text-sm text-[var(--ink-muted)]">
+              Your Clerk account is not linked to a Finora finance profile yet. For security, linking is admin-verified — or use the built-in Local Tracker right here.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={onSwitchToLocal}>Open Local Tracker</Button>
+          <Button variant="subtle" onClick={() => void load()}>
+            <RefreshCw size={14} /> Check again
+          </Button>
+        </div>
+      </Card>
+    )
+  }
+
+  const { cashflow, netWorth, bills, investments, debt, cards, policies, goals, categories } =
+    payload
+  const derived = computeFinoraDerivedMetrics(payload)
+  const emiTone =
+    derived.emiLoadPct === null
+      ? 'bg-cream-200/80 text-[var(--ink-muted)]'
+      : derived.emiLoadPct > 45
+        ? 'bg-rose-100 text-rose-800'
+        : derived.emiLoadPct >= 30
+          ? 'bg-amber-100 text-amber-800'
+          : 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
+  const runwayTone =
+    derived.emergencyRunwayMonths === null
+      ? 'bg-cream-200/80 text-[var(--ink-muted)]'
+      : derived.emergencyRunwayMonths >= 6
+        ? 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
+        : derived.emergencyRunwayMonths >= 3
+          ? 'bg-amber-100 text-amber-800'
+          : 'bg-rose-100 text-rose-800'
+  const billsPct =
+    bills.totalAmount > 0 ? Math.min(100, Math.round((bills.paidAmount / bills.totalAmount) * 100)) : 0
+  const goalsPct =
+    goals.goalsTarget > 0
+      ? Math.min(100, Math.round((Math.max(0, goals.goalsSaved) / goals.goalsTarget) * 100))
+      : 0
+  const totalCatSpent = Math.max(
+    categories.reduce((sum, c) => sum + c.spent, 0),
+    1,
+  )
+  const cardTone =
+    cards.utilizationPct >= 50
+      ? 'bg-rose-500'
+      : cards.utilizationPct >= 30
+        ? 'bg-amber-500'
+        : 'bg-[var(--accent-main)]'
+
+  return (
+    <div ref={rootRef} className="space-y-4 sm:space-y-5">
+      {/* Status strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1" data-motion="reveal">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-medium text-[var(--accent-deep)]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-main)]" />
+          Live Finora KPIs · Read-only · {formatMonthYear(monthDate)}
+        </span>
+        <button
+          type="button"
+          onClick={() => void load()}
+          aria-label="Refresh Finora KPIs"
+          title="Refresh"
+          className="glass-chrome flex h-8 w-8 items-center justify-center rounded-full text-brown-600 transition-colors hover:bg-cream-50 hover:text-brown-700 cursor-pointer"
+        >
+          <RefreshCw size={14} />
+        </button>
+      </div>
+
+      {/* 1. Hero Cashflow & Savings Rate */}
+      <div data-motion="reveal">
+        <Card className="p-6 sm:p-7">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
+            <div className="lg:col-span-5">
+              <p className="text-xs font-medium text-[var(--ink-muted)]">Left this month</p>
+              <p
+                className={cn(
+                  'font-metric mt-1 text-4xl font-semibold sm:text-5xl',
+                  cashflow.leftThisMonth < 0 ? 'text-rose-700 dark:text-rose-300' : 'text-brown-700',
+                )}
+              >
+                {formatINR(cashflow.leftThisMonth)}
+              </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-metric text-[var(--ink-muted)]">
+                  Savings rate:{' '}
+                  <span className="font-semibold text-[var(--accent-deep)]">
+                    {cashflow.savingsRatePct.toFixed(1)}%
+                  </span>
+                </span>
+                {derived.dailySafeSpend !== null ? (
+                  <span
+                    className={cn(
+                      'font-metric rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+                      derived.dailySafeSpend >= 0
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
+                        : 'bg-rose-100 text-rose-800',
+                    )}
+                  >
+                    {derived.dailySafeSpend >= 0
+                      ? `${formatINR(derived.dailySafeSpend)}/day safe`
+                      : `${formatINR(Math.abs(derived.dailySafeSpend))}/day over`}{' '}
+                    ({derived.daysLeftInMonth}d left)
+                  </span>
+                ) : null}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:col-span-7">
+              <div className="rounded-2xl border border-cream-300/70 bg-cream-50/60 p-3">
+                <p className="text-[11px] text-[var(--ink-muted)]">Income</p>
+                <p className="font-metric mt-0.5 text-base font-semibold text-brown-700">
+                  {formatINR(cashflow.incomeEffective)}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-cream-300/70 bg-cream-50/60 p-3">
+                <p className="text-[11px] text-[var(--ink-muted)]">Debit / Bank Spend</p>
+                <p className="font-metric mt-0.5 text-base font-semibold text-brown-700">
+                  {formatINR(cashflow.debitCardSpend)}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-cream-300/70 bg-cream-50/60 p-3">
+                <p className="text-[11px] text-[var(--ink-muted)]">Credit Card Spend</p>
+                <p className="font-metric mt-0.5 text-base font-semibold text-brown-700">
+                  {formatINR(cashflow.creditCardSpend)}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-cream-300/70 bg-cream-50/60 p-3">
+                <p className="text-[11px] text-[var(--ink-muted)]">Fixed &amp; Debt Bills</p>
+                <p className="font-metric mt-0.5 text-base font-semibold text-brown-700">
+                  {formatINR(cashflow.billsPaid)}
+                </p>
+              </div>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* KPI Grid (6 concise overview tiles) */}
+      <div data-motion="stagger" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {/* 2. Net Worth */}
+        <Card className="space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif text-lg font-medium text-brown-700">Net worth</h2>
+            <Landmark size={16} className="text-[var(--accent-main)]" />
+          </div>
+          <p className="font-metric text-3xl font-semibold text-brown-700">
+            {formatINR(netWorth.netWorth)}
+          </p>
+          <div className="grid grid-cols-2 gap-2 text-xs text-[var(--ink-muted)]">
+            <div>
+              Assets <span className="font-metric block font-medium text-brown-700">{formatINR(netWorth.totalAssets)}</span>
+            </div>
+            <div>
+              Liabilities <span className="font-metric block font-medium text-brown-700">{formatINR(netWorth.totalLiabilities)}</span>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)]">
+            <span>
+              Liquid cash: <span className="font-metric font-medium">{formatINR(netWorth.liquidAssets)}</span>
+              {netWorth.source === 'snapshot' && netWorth.snapshotDate
+                ? ` · Snapshot ${formatFullDate(netWorth.snapshotDate)}`
+                : ' · Live rollup'}
+            </span>
+            {derived.emergencyRunwayMonths !== null ? (
+              <span className={cn('font-metric rounded-full px-2 py-0.5 font-medium', runwayTone)}>
+                {derived.emergencyRunwayMonths.toFixed(1)} mo runway
+              </span>
+            ) : null}
+          </div>
+        </Card>
+
+        {/* 3. Investments */}
+        <Card className="space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif text-lg font-medium text-brown-700">Investments</h2>
+            <TrendingUp size={16} className="text-[var(--accent-main)]" />
+          </div>
+          <p className="font-metric text-3xl font-semibold text-brown-700">
+            {formatINR(investments.currentValue)}
+          </p>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span
+              className={cn(
+                'font-metric rounded-full px-2 py-0.5 font-medium',
+                investments.profitLoss >= 0
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
+                  : 'bg-rose-100 text-rose-800',
+              )}
+            >
+              {investments.profitLoss >= 0 ? '+' : ''}
+              {formatINR(investments.profitLoss)} ({investments.profitLossPct.toFixed(1)}%)
+            </span>
+            <span className="font-metric text-[var(--ink-muted)]">
+              XIRR {investments.xirrPct.toFixed(1)}%
+            </span>
+          </div>
+          <p className="text-[11px] text-[var(--ink-muted)]">
+            Invested <span className="font-metric font-medium">{formatINR(investments.totalInvested)}</span> · {investments.holdingsCount} holdings
+          </p>
+        </Card>
+
+        {/* 4. Monthly Bills */}
+        <Card className="space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif text-lg font-medium text-brown-700">Monthly bills</h2>
+            <Wallet size={16} className="text-[var(--accent-main)]" />
+          </div>
+          <p className="font-metric text-3xl font-semibold text-brown-700">
+            {bills.paidCount}/{bills.totalCount}
+            <span className="ml-1.5 text-sm font-normal text-[var(--ink-muted)]">paid</span>
+          </p>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-cream-200">
+            <div
+              className="h-full rounded-full bg-[var(--accent-main)] transition-[width] duration-500 ease-out"
+              style={{ width: `${billsPct}%` }}
+            />
+          </div>
+          <p className="font-metric text-[11px] text-[var(--ink-muted)]">
+            Paid {formatINR(bills.paidAmount)} · Remaining {formatINR(bills.remainingAmount)}
+          </p>
+        </Card>
+
+        {/* 5. Credit Card Utilization */}
+        <Card className="space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif text-lg font-medium text-brown-700">Card utilization</h2>
+            <CreditCard size={16} className="text-[var(--accent-main)]" />
+          </div>
+          <p className="font-metric text-3xl font-semibold text-brown-700">
+            {cards.utilizationPct.toFixed(1)}%
+          </p>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-cream-200">
+            <div
+              className={cn('h-full rounded-full transition-[width] duration-500 ease-out', cardTone)}
+              style={{ width: `${Math.min(100, cards.utilizationPct)}%` }}
+            />
+          </div>
+          <p className="font-metric text-[11px] text-[var(--ink-muted)]">
+            {formatINR(cards.totalOutstanding)} / {formatINR(cards.totalLimit)} limit · {cards.cardCount} credit cards
+          </p>
+          <p className="font-metric text-[10.5px] text-[var(--ink-muted)]/85">
+            Live spend: {formatINR(cards.monthSpend)} · Est. bill snapshot: {formatINR(cards.estimateOutstanding)}
+          </p>
+        </Card>
+
+        {/* 6. Debt & Loans */}
+        <Card className="space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif text-lg font-medium text-brown-700">Debt &amp; loans</h2>
+            <Wallet size={16} className="text-[var(--ink-muted)]" />
+          </div>
+          <p className="font-metric text-3xl font-semibold text-brown-700">
+            {formatINR(debt.totalLoanOutstanding + debt.otherLiabilities)}
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-metric text-[var(--ink-muted)]">
+              Monthly EMI: <span className="font-semibold text-brown-700">{formatINR(debt.monthlyEmiTotal)}</span>
+            </span>
+            {derived.emiLoadPct !== null ? (
+              <span className={cn('font-metric rounded-full px-2 py-0.5 text-[11px] font-medium', emiTone)}>
+                {derived.emiLoadPct.toFixed(1)}% of income
+              </span>
+            ) : null}
+          </div>
+          <p className="text-[11px] text-[var(--ink-muted)]">
+            {debt.activeLoansCount} loans · {debt.remainingEmis} EMIs left
+          </p>
+        </Card>
+
+        {/* 7. Savings Policies & Protection */}
+        <Card className="space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif text-lg font-medium text-brown-700">Savings &amp; cover</h2>
+            <ShieldCheck size={16} className="text-[var(--accent-main)]" />
+          </div>
+          <p className="font-metric text-3xl font-semibold text-brown-700">
+            {formatINR(policies.epfPpfBalance)}
+          </p>
+          <div className="font-metric text-xs text-[var(--ink-muted)]">
+            EPF &amp; PPF balance · Cover <span className="font-semibold text-brown-700">{formatINR(policies.insuranceCover)}</span>
+          </div>
+          <p className="text-[11px] text-[var(--ink-muted)]">
+            {policies.policyCount} active policies · {formatINR(policies.annualPremiums)}/yr premiums
+          </p>
+        </Card>
+      </div>
+
+      {/* Bottom Row: Goals/Sinking Funds + Top Spending vs Budget */}
+      <div data-motion="stagger" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <Card className="space-y-4 p-5 lg:col-span-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif text-lg font-medium text-brown-700">Goals &amp; sinking funds</h2>
+            <Target size={16} className="text-[var(--accent-main)]" />
+          </div>
+          <div>
+            <div className="flex justify-between text-xs">
+              <span className="text-brown-700">Active goals ({goals.activeCount})</span>
+              <span className="font-metric font-medium text-[var(--ink-muted)]">{goalsPct}%</span>
+            </div>
+            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-cream-200">
+              <div
+                className="h-full rounded-full bg-[var(--accent-main)] transition-[width] duration-500 ease-out"
+                style={{ width: `${goalsPct}%` }}
+              />
+            </div>
+            <p className="font-metric mt-1 text-[11px] text-[var(--ink-muted)]">
+              {formatINR(goals.goalsSaved)} saved of {formatINR(goals.goalsTarget)}
+            </p>
+          </div>
+          <div className="border-t border-cream-300/60 pt-3">
+            <p className="text-xs text-[var(--ink-muted)]">Annual sinking funds</p>
+            <p className="font-metric mt-0.5 text-lg font-semibold text-brown-700">
+              {formatINR(goals.sinkingSaved)}{' '}
+              <span className="text-xs font-normal text-[var(--ink-muted)]">
+                of {formatINR(goals.sinkingTarget)}
+              </span>
+            </p>
+          </div>
+        </Card>
+
+        <Card className="space-y-4 p-5 lg:col-span-7">
+          <h2 className="font-serif text-lg font-medium text-brown-700">Spending vs budget</h2>
+          {categories.length === 0 ? (
+            <p className="py-6 text-center text-xs text-[var(--ink-muted)]">
+              No expense transactions recorded for this month in Finora.
+            </p>
+          ) : (
+            <>
+              <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-cream-200/80">
+                {categories.map((cat, idx) => (
+                  <div
+                    key={cat.category}
+                    title={`${cat.category}: ${formatINR(cat.spent)}`}
+                    style={{
+                      width: `${Math.min(100, (cat.spent / totalCatSpent) * 100)}%`,
+                      backgroundColor: CAT_COLORS[idx % CAT_COLORS.length],
+                    }}
+                  />
+                ))}
+              </div>
+              <div className="space-y-2.5">
+                {categories.map((cat, idx) => {
+                  const pct =
+                    cat.budgetLimit > 0
+                      ? Math.min(100, Math.round((cat.spent / cat.budgetLimit) * 100))
+                      : Math.min(100, Math.round((cat.spent / totalCatSpent) * 100))
+                  const over = cat.budgetLimit > 0 && cat.spent > cat.budgetLimit
+                  return (
+                    <div key={cat.category} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="flex items-center gap-2 font-medium text-brown-700">
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: CAT_COLORS[idx % CAT_COLORS.length] }}
+                          />
+                          {cat.category}
+                        </span>
+                        <span
+                          className={cn(
+                            'font-metric',
+                            over ? 'font-semibold text-rose-700 dark:text-rose-300' : 'text-[var(--ink-muted)]',
+                          )}
+                        >
+                          {formatINR(cat.spent)}
+                          {cat.budgetLimit > 0 ? ` / ${formatINR(cat.budgetLimit)}` : ''}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-cream-200">
+                        <div
+                          className="h-full rounded-full transition-[width] duration-500 ease-out"
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: over
+                              ? '#cf566a'
+                              : CAT_COLORS[idx % CAT_COLORS.length],
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </>
+          )}
+        </Card>
+      </div>
+    </div>
+  )
+}

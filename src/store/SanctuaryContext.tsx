@@ -1,0 +1,1431 @@
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { createEmptyState } from '@/data/sampleData'
+import { pullSnapshotFromCloud, pushSnapshotToCloud } from '@/lib/cloudSync'
+import {
+  calculateLifeBalance,
+  calculateTodayProgress,
+  createId,
+  evaluateAchievements,
+  getLevelInfo,
+  getLocalDateKey,
+  resolveTimeContext,
+  type LevelInfo,
+} from '@/lib/gamification'
+import { playGentleChime } from '@/lib/sound'
+import { createLocalStorageAdapter, STORAGE_KEY } from '@/lib/storage'
+import { getThemeDefinition } from '@/lib/themes'
+import {
+  getUtf8ByteLength,
+  isNewerSchemaVersion,
+  MAX_IMPORT_BYTES,
+  sanitizeImageUrl,
+  validateSanctuaryState,
+} from '@/lib/validation'
+import type {
+  Achievement,
+  ActivityEvent,
+  BookEntry,
+  CalendarEvent,
+  EnergyLevel,
+  FinanceEntry,
+  GoalEntry,
+  GroceryCategory,
+  GroceryItem,
+  Habit,
+  HabitIcon,
+  JournalEntry,
+  LevelUpEvent,
+  LifeBalanceArea,
+  LifeCategory,
+  LifeRule,
+  MoneyCategory,
+  MoodOption,
+  RecurringBill,
+  ReminderItem,
+  RoutineStep,
+  SanctuaryState,
+  ScheduleItem,
+  SkinHairProduct,
+  ToastMessage,
+  TrackerItem,
+  UserSettings,
+  VisionItem,
+  WeekdayIndex,
+} from '@/types'
+
+const emptySnapshot = createEmptyState()
+
+function makeStorageAdapter(userId?: string) {
+  const key = userId ? `${STORAGE_KEY}:${userId}` : `${STORAGE_KEY}:guest`
+  return createLocalStorageAdapter<SanctuaryState>(key, (raw) =>
+    validateSanctuaryState(raw, emptySnapshot),
+  )
+}
+
+function toggleDateInList(dates: string[], dateKey: string): string[] {
+  if (dates.includes(dateKey)) {
+    return dates.filter((d) => d !== dateKey)
+  }
+  return [...dates, dateKey].sort().slice(-365)
+}
+
+function rolloverIfNewDay(state: SanctuaryState): SanctuaryState {
+  const today = getLocalDateKey()
+  if (state.lastActiveDate === today) return state
+
+  const prevCompletion = calculateTodayProgress(state)
+  const nextConsistency = [...state.consistencyData.slice(1), Number(prevCompletion.toFixed(2))]
+
+  return {
+    ...state,
+    lastActiveDate: today,
+    dailyXp: 0,
+    dailyQuestBonusClaimed: false,
+    moodCheckInClaimed: false,
+    hydrationGoalClaimed: false,
+    workoutGoalClaimed: false,
+    hydration: state.hydrationHistory[today] ?? 0,
+    habits: state.habits.map((h) => ({
+      ...h,
+      completed: h.completedDates.includes(today),
+      streak: h.completed ? h.streak : 0,
+    })),
+    workout: { ...state.workout, completedSets: 0, steps: 0 },
+    meditation: { ...state.meditation, completedToday: false },
+    skincare: state.skincare.map((r) => ({ ...r, done: false })),
+    bookshelf: state.bookshelf.map((b) => ({ ...b, minutesToday: 0 })),
+    consistencyData: nextConsistency,
+  }
+}
+
+function appendActivity(
+  log: ActivityEvent[],
+  source: ActivityEvent['source'],
+  label: string,
+  xp: number,
+): ActivityEvent[] {
+  const event: ActivityEvent = {
+    id: createId('evt'),
+    timestamp: new Date().toISOString(),
+    source,
+    label,
+    xp,
+  }
+  return [event, ...log].slice(0, 120)
+}
+
+export type RoutineGroup = 'morningSteps' | 'nightSteps' | 'hairSteps'
+
+export interface SanctuaryActions {
+  // Schedule (per date)
+  addScheduleItem: (input: { date: string; time: string; title: string; subtitle?: string }) => void
+  toggleScheduleItem: (id: string) => void
+  updateScheduleItem: (id: string, patch: { time?: string; title?: string; subtitle?: string }) => void
+  removeScheduleItem: (id: string) => void
+
+  // Trackers (per date)
+  addTracker: (input: { label: string; note?: string }) => void
+  toggleTrackerForDate: (id: string, dateKey: string) => void
+  removeTracker: (id: string) => void
+
+  // Habits (per date)
+  toggleHabit: (id: string, dateKey?: string) => void
+  addHabit: (input: { label: string; icon: HabitIcon; category: LifeCategory; xpReward?: number }) => void
+  removeHabit: (id: string) => void
+
+  // Reminders
+  addReminder: (input: { title: string; note?: string; dueDate?: string }) => void
+  toggleReminder: (id: string) => void
+  removeReminder: (id: string) => void
+
+  // Calendar events
+  addCalendarEvent: (input: { date: string; title: string; time?: string; category?: string }) => void
+  removeCalendarEvent: (id: string) => void
+
+  // Day focus subtitle
+  setDayFocus: (dateKey: string, text: string) => void
+
+  // Hydration, Mood, Energy (per date)
+  setHydration: (glasses: number, dateKey?: string) => void
+  setMood: (mood: MoodOption, dateKey?: string) => void
+  setEnergy: (value: EnergyLevel, dateKey?: string) => void
+
+  // Groceries
+  addGrocery: (input: { label: string; quantity?: string; category: GroceryCategory }) => void
+  toggleGrocery: (id: string) => void
+  removeGrocery: (id: string) => void
+  clearCheckedGroceries: () => void
+
+  // Skin & Hair
+  renameSkinHairDay: (weekday: WeekdayIndex, label: string) => void
+  addRoutineStep: (group: RoutineGroup, input: { title: string; note?: string }) => void
+  toggleRoutineStepForDate: (group: RoutineGroup, id: string, dateKey: string) => void
+  removeRoutineStep: (group: RoutineGroup, id: string) => void
+  addSkinHairProduct: (input: { name: string; category: string; note?: string }) => void
+  removeSkinHairProduct: (id: string) => void
+
+  // Money (₹ INR)
+  setMonthlyIncomeInr: (amount: number) => void
+  addRecurringBill: (input: { title: string; category: MoneyCategory; amountInr: number; dueDay: number }) => void
+  toggleBillPaidForMonth: (id: string, yearMonth: string) => void
+  removeRecurringBill: (id: string) => void
+  addFinanceEntry: (input: {
+    label: string
+    amount: number
+    kind: 'expense' | 'saving'
+    category: string
+    date?: string
+  }) => void
+  removeFinanceEntry: (id: string) => void
+  incrementNoSpendStreak: () => void
+  setSavingsTarget: (amountInr: number) => void
+
+  // Rules
+  addRule: (input: { title: string; detail?: string; category: string }) => void
+  toggleRulePinned: (id: string) => void
+  removeRule: (id: string) => void
+
+  // Legacy wellness / notebook
+  setWorkoutSets: (sets: number) => void
+  setWorkoutMode: (mode: 'steps' | 'sets') => void
+  setWorkoutSteps: (steps: number) => void
+  setWorkoutStepTarget: (target: number) => void
+  toggleMeditationDone: () => void
+  completeBreathingSession: (minutes: number) => void
+  toggleSkincare: (id: 'morning' | 'evening') => void
+  setLastNightSleep: (hours: number) => void
+  updateBookProgress: (id: string, currentPage: number, minutesDelta?: number) => void
+  updateBookNotes: (id: string, notes: string) => void
+  setActiveBook: (id: string) => void
+  addBook: (input: { title: string; author: string; totalPages: number; coverColor: string; notes?: string }) => void
+  removeBook: (id: string) => void
+  addGoal: (input: { title: string; category: LifeCategory; progress?: number; targetDate?: string; note?: string }) => void
+  updateGoalProgress: (id: string, progress: number) => void
+  removeGoal: (id: string) => void
+  addJournalEntry: (input: { title: string; content: string; mood: MoodOption; gratitude: string[] }) => void
+  removeJournalEntry: (id: string) => void
+  addVisionItem: (input: { label: string; note?: string; colorFrom: string; colorTo: string; imageUrl?: string }) => void
+  removeVisionItem: (id: string) => void
+
+  // Settings & backup
+  updateSettings: (patch: Partial<UserSettings>) => void
+  exportBackupJson: () => string
+  importBackupJson: (jsonText: string) => { ok: boolean; error?: string }
+  applyCloudState: (nextState: SanctuaryState) => void
+  clearLocalCache: () => void
+  resetToSeed: () => void
+  dismissToast: (id: string) => void
+  dismissLevelUp: () => void
+  notify: (title: string, description?: string, tone?: ToastMessage['tone']) => void
+}
+
+export interface SanctuaryMeta {
+  levelInfo: LevelInfo
+  todayProgress: number
+  lifeBalance: LifeBalanceArea[]
+  achievements: Achievement[]
+  activeBook: BookEntry | undefined
+  timeContext: { greeting: string; palette: 'sunrise' | 'midday' | 'dusk' }
+  toasts: ToastMessage[]
+  levelUpEvent: LevelUpEvent | null
+}
+
+interface SanctuaryContextValue {
+  state: SanctuaryState
+  actions: SanctuaryActions
+  meta: SanctuaryMeta
+}
+
+const SanctuaryContext = createContext<SanctuaryContextValue | null>(null)
+
+export function SanctuaryProvider({
+  children,
+  userId,
+}: {
+  children: ReactNode
+  userId?: string
+}) {
+  const storage = useMemo(() => makeStorageAdapter(userId), [userId])
+  const [state, setState] = useState<SanctuaryState>(() => {
+    const loaded = storage.get()
+    return rolloverIfNewDay(loaded ?? createEmptyState())
+  })
+  const [toasts, setToasts] = useState<ToastMessage[]>([])
+  const [levelUpEvent, setLevelUpEvent] = useState<LevelUpEvent | null>(null)
+  const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
+  const stateRef = useRef<SanctuaryState>(state)
+  const hydratedFromCloudRef = useRef(false)
+  const hasLocalEditsRef = useRef(false)
+  const readOnlySchemaRef = useRef(false)
+  const quotaWarnedRef = useRef(false)
+
+  useEffect(() => {
+    stateRef.current = state
+  }, [state])
+
+  const notify = useCallback(
+    (title: string, description?: string, tone: ToastMessage['tone'] = 'sage') => {
+      const id = createId('toast')
+      setToasts((prev) => [...prev.slice(-2), { id, title, description, tone }])
+      const timer = setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id))
+        toastTimersRef.current.delete(id)
+      }, 3200)
+      toastTimersRef.current.set(id, timer)
+    },
+    [],
+  )
+
+  const dismissToast = useCallback((id: string) => {
+    const timer = toastTimersRef.current.get(id)
+    if (timer) {
+      clearTimeout(timer)
+      toastTimersRef.current.delete(id)
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id))
+  }, [])
+
+  const dismissLevelUp = useCallback(() => setLevelUpEvent(null), [])
+
+  useEffect(() => {
+    const timers = toastTimersRef.current
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer))
+      timers.clear()
+    }
+  }, [])
+
+  // Persist state to user-scoped localStorage and warn if quota fails
+  useEffect(() => {
+    const ok = storage.set(state)
+    if (!ok && !quotaWarnedRef.current) {
+      quotaWarnedRef.current = true
+      queueMicrotask(() =>
+        notify('Storage almost full', 'Export a backup from Settings to keep your data safe.', 'peach'),
+      )
+    }
+  }, [notify, state, storage])
+
+  // Auto-pull cloud snapshot once on sign-in (guards against downgrading newer schemas & clobbering edits)
+  useEffect(() => {
+    if (!userId) return
+    let active = true
+    void pullSnapshotFromCloud(userId).then((res) => {
+      if (!active) return
+      if (res.newerSchema) {
+        readOnlySchemaRef.current = true
+        notify('Update available', res.error ?? 'Refresh to sync with the latest version.', 'peach')
+        return
+      }
+      if (!res.ok) return
+      hydratedFromCloudRef.current = true
+      if (res.data && !hasLocalEditsRef.current) {
+        setState(rolloverIfNewDay(res.data.state))
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [notify, userId])
+
+  // Debounced background cloud push after local edits when signed in
+  useEffect(() => {
+    if (!userId || !hydratedFromCloudRef.current || readOnlySchemaRef.current) return
+    const timer = setTimeout(() => {
+      void pushSnapshotToCloud(stateRef.current, userId)
+    }, 3000)
+    return () => clearTimeout(timer)
+  }, [state, userId])
+
+  // Sync theme, font style, surface finish, sky mode, and browser theme-color
+  useEffect(() => {
+    const root = document.documentElement
+    const themeDef = getThemeDefinition(state.settings.theme)
+    root.setAttribute('data-theme', themeDef.id)
+    root.setAttribute('data-accent', state.settings.accent)
+    root.setAttribute('data-font', state.settings.fontStyle)
+    root.setAttribute('data-surface', state.settings.surfaceStyle)
+    const { palette } = resolveTimeContext(
+      state.settings.skyMode === 'auto' && themeDef.mode === 'dark'
+        ? 'dusk'
+        : state.settings.skyMode,
+    )
+    root.setAttribute('data-sky', palette)
+    const metaTheme = document.querySelector('meta[name="theme-color"]')
+    if (metaTheme) metaTheme.setAttribute('content', themeDef.metaThemeColor)
+  }, [
+    state.settings.accent,
+    state.settings.fontStyle,
+    state.settings.skyMode,
+    state.settings.surfaceStyle,
+    state.settings.theme,
+  ])
+
+  // Cross-tab localStorage sync
+  useEffect(() => {
+    return storage.subscribe(() => {
+      const next = storage.get()
+      if (next) setState(rolloverIfNewDay(next))
+    })
+  }, [storage])
+
+  const markEdit = useCallback(() => {
+    hasLocalEditsRef.current = true
+  }, [])
+
+  const applyXp = useCallback(
+    (
+      prev: SanctuaryState,
+      xpDelta: number,
+      source: ActivityEvent['source'],
+      label: string,
+    ): SanctuaryState => {
+      const prevLevel = getLevelInfo(prev.xp)
+      const nextXp = Math.max(0, prev.xp + xpDelta)
+      const nextLevel = getLevelInfo(nextXp)
+      const nextDailyXp = Math.max(0, prev.dailyXp + xpDelta)
+
+      if (nextLevel.level > prevLevel.level) {
+        queueMicrotask(() => {
+          setLevelUpEvent({ level: nextLevel.level, rank: nextLevel.rank })
+          if (prev.settings.soundEnabled) playGentleChime('levelup')
+        })
+      } else if (xpDelta > 0 && prev.settings.soundEnabled) {
+        queueMicrotask(() => playGentleChime(source === 'breathing' ? 'breath' : 'complete'))
+      }
+
+      return {
+        ...prev,
+        xp: nextXp,
+        dailyXp: nextDailyXp,
+        activityLog: xpDelta > 0 ? appendActivity(prev.activityLog, source, label, xpDelta) : prev.activityLog,
+      }
+    },
+    [],
+  )
+
+  const actions = useMemo<SanctuaryActions>(
+    () => ({
+      // Schedule
+      addScheduleItem({ date, time, title, subtitle }) {
+        const cleanTitle = title.trim().slice(0, 120)
+        if (!cleanTitle) return
+        markEdit()
+        const item: ScheduleItem = {
+          id: createId('sch'),
+          date,
+          time: /^\d{2}:\d{2}$/.test(time) ? time : '09:00',
+          title: cleanTitle,
+          subtitle: subtitle?.trim().slice(0, 200) || undefined,
+          completed: false,
+        }
+        setState((prev) => ({
+          ...prev,
+          scheduleItems: [...prev.scheduleItems, item].slice(-500),
+        }))
+      },
+
+      toggleScheduleItem(id) {
+        markEdit()
+        setState((prev) => {
+          const target = prev.scheduleItems.find((s) => s.id === id)
+          if (!target) return prev
+          const nextDone = !target.completed
+          let next: SanctuaryState = {
+            ...prev,
+            scheduleItems: prev.scheduleItems.map((s) =>
+              s.id === id ? { ...s, completed: nextDone } : s,
+            ),
+          }
+          if (nextDone) next = applyXp(next, 10, 'schedule', `Completed ${target.title}`)
+          return next
+        })
+      },
+
+      updateScheduleItem(id, patch) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          scheduleItems: prev.scheduleItems.map((s) =>
+            s.id === id
+              ? {
+                  ...s,
+                  time: patch.time && /^\d{2}:\d{2}$/.test(patch.time) ? patch.time : s.time,
+                  title: patch.title !== undefined ? patch.title.trim().slice(0, 120) || s.title : s.title,
+                  subtitle:
+                    patch.subtitle !== undefined
+                      ? patch.subtitle.trim().slice(0, 200) || undefined
+                      : s.subtitle,
+                }
+              : s,
+          ),
+        }))
+      },
+
+      removeScheduleItem(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          scheduleItems: prev.scheduleItems.filter((s) => s.id !== id),
+        }))
+      },
+
+      // Trackers
+      addTracker({ label, note }) {
+        const clean = label.trim().slice(0, 80)
+        if (!clean) return
+        markEdit()
+        const tracker: TrackerItem = {
+          id: createId('trk'),
+          label: clean,
+          note: note?.trim().slice(0, 140) || undefined,
+          completedDates: [],
+        }
+        setState((prev) => ({
+          ...prev,
+          trackers: [...prev.trackers, tracker].slice(0, 60),
+        }))
+      },
+
+      toggleTrackerForDate(id, dateKey) {
+        markEdit()
+        setState((prev) => {
+          const target = prev.trackers.find((t) => t.id === id)
+          if (!target) return prev
+          const wasDone = target.completedDates.includes(dateKey)
+          let next: SanctuaryState = {
+            ...prev,
+            trackers: prev.trackers.map((t) =>
+              t.id === id
+                ? { ...t, completedDates: toggleDateInList(t.completedDates, dateKey) }
+                : t,
+            ),
+          }
+          if (!wasDone) next = applyXp(next, 10, 'tracker', `Checked ${target.label}`)
+          return next
+        })
+      },
+
+      removeTracker(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          trackers: prev.trackers.filter((t) => t.id !== id),
+        }))
+      },
+
+      // Habits (per date)
+      toggleHabit(id, dateKey) {
+        markEdit()
+        setState((prev) => {
+          const targetDate = dateKey ?? prev.lastActiveDate
+          const isToday = targetDate === prev.lastActiveDate
+          const target = prev.habits.find((h) => h.id === id)
+          if (!target) return prev
+
+          const wasDone = target.completedDates.includes(targetDate)
+          const completing = !wasDone
+
+          const updatedHabits = prev.habits.map((h) => {
+            if (h.id !== id) return h
+            const nextDates = toggleDateInList(h.completedDates, targetDate)
+            return {
+              ...h,
+              completedDates: nextDates,
+              completed: isToday ? completing : h.completed,
+              streak: isToday
+                ? completing
+                  ? h.streak + 1
+                  : Math.max(0, h.streak - 1)
+                : h.streak,
+            }
+          })
+
+          let next: SanctuaryState = { ...prev, habits: updatedHabits }
+          if (isToday) {
+            next = applyXp(
+              next,
+              completing ? target.xpReward : -target.xpReward,
+              'habit',
+              `Completed ${target.label}`,
+            )
+            const allDone = updatedHabits.length > 0 && updatedHabits.every((h) => h.completed)
+            if (allDone && !prev.dailyQuestBonusClaimed) {
+              next = { ...next, dailyQuestBonusClaimed: true }
+              next = applyXp(next, 50, 'bonus', 'All daily habits completed')
+              queueMicrotask(() =>
+                notify('Daily sanctuary complete', '+50 bonus XP earned for showing up today.', 'sage'),
+              )
+            }
+          }
+          const todayRatio = calculateTodayProgress(next)
+          next = {
+            ...next,
+            consistencyData: [
+              ...next.consistencyData.slice(0, 34),
+              Number(todayRatio.toFixed(2)),
+            ],
+          }
+          return next
+        })
+      },
+
+      addHabit({ label, icon, category, xpReward = 15 }) {
+        const clean = label.trim().slice(0, 60)
+        if (!clean) return
+        markEdit()
+        const newHabit: Habit = {
+          id: createId('habit'),
+          label: clean,
+          icon,
+          category,
+          completed: false,
+          completedDates: [],
+          streak: 0,
+          xpReward: Math.min(100, Math.max(5, Math.round(xpReward))),
+        }
+        setState((prev) => ({
+          ...prev,
+          habits: [...prev.habits, newHabit].slice(0, 60),
+          dailyQuestBonusClaimed: false,
+        }))
+        notify('Habit added', `${clean} is now part of your daily rhythm.`, 'sage')
+      },
+
+      removeHabit(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          habits: prev.habits.filter((h) => h.id !== id),
+        }))
+      },
+
+      // Reminders
+      addReminder({ title, note, dueDate }) {
+        const clean = title.trim().slice(0, 120)
+        if (!clean) return
+        markEdit()
+        const item: ReminderItem = {
+          id: createId('rem'),
+          title: clean,
+          note: note?.trim().slice(0, 200) || undefined,
+          dueDate: dueDate?.trim() || undefined,
+          completed: false,
+        }
+        setState((prev) => ({
+          ...prev,
+          reminders: [item, ...prev.reminders].slice(0, 200),
+        }))
+      },
+
+      toggleReminder(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          reminders: prev.reminders.map((r) =>
+            r.id === id ? { ...r, completed: !r.completed } : r,
+          ),
+        }))
+      },
+
+      removeReminder(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          reminders: prev.reminders.filter((r) => r.id !== id),
+        }))
+      },
+
+      // Calendar events
+      addCalendarEvent({ date, title, time, category }) {
+        const clean = title.trim().slice(0, 120)
+        if (!clean) return
+        markEdit()
+        const ev: CalendarEvent = {
+          id: createId('cal'),
+          date,
+          title: clean,
+          time: time && /^\d{2}:\d{2}$/.test(time) ? time : undefined,
+          category: category?.trim().slice(0, 40) || undefined,
+        }
+        setState((prev) => ({
+          ...prev,
+          calendarEvents: [...prev.calendarEvents, ev].slice(-500),
+        }))
+      },
+
+      removeCalendarEvent(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          calendarEvents: prev.calendarEvents.filter((ev) => ev.id !== id),
+        }))
+      },
+
+      setDayFocus(dateKey, text) {
+        markEdit()
+        const clean = text.trim().slice(0, 140)
+        setState((prev) => {
+          const nextFocus = { ...prev.dayFocus }
+          if (clean) {
+            nextFocus[dateKey] = clean
+          } else {
+            delete nextFocus[dateKey]
+          }
+          return { ...prev, dayFocus: nextFocus }
+        })
+      },
+
+      // Hydration, Mood, Energy (per date)
+      setHydration(glasses, dateKey) {
+        markEdit()
+        setState((prev) => {
+          const targetDate = dateKey ?? prev.lastActiveDate
+          const isToday = targetDate === prev.lastActiveDate
+          const current = prev.hydrationHistory[targetDate] ?? (isToday ? prev.hydration : 0)
+          const clamped = Math.min(prev.hydrationTarget, Math.max(0, Math.round(glasses)))
+          if (clamped === current) return prev
+          const delta = clamped - current
+          let next: SanctuaryState = {
+            ...prev,
+            hydration: isToday ? clamped : prev.hydration,
+            hydrationHistory: { ...prev.hydrationHistory, [targetDate]: clamped },
+          }
+          if (isToday && delta > 0) {
+            next = applyXp(next, 5 * delta, 'hydration', `Logged ${clamped} of ${prev.hydrationTarget} glasses`)
+          }
+          if (isToday && clamped === prev.hydrationTarget && !prev.hydrationGoalClaimed) {
+            next = { ...next, hydrationGoalClaimed: true }
+            next = applyXp(next, 20, 'bonus', 'Daily hydration goal reached')
+            queueMicrotask(() => notify('Hydration goal reached', '+20 bonus XP earned.', 'lavender'))
+          }
+          return next
+        })
+      },
+
+      setMood(mood, dateKey) {
+        markEdit()
+        setState((prev) => {
+          const targetDate = dateKey ?? prev.lastActiveDate
+          const isToday = targetDate === prev.lastActiveDate
+          const withoutDate = prev.moodHistory.filter((m) => m.date !== targetDate)
+          let next: SanctuaryState = {
+            ...prev,
+            mood: isToday ? mood : prev.mood,
+            moodHistory: [...withoutDate, { date: targetDate, mood }]
+              .sort((a, b) => a.date.localeCompare(b.date))
+              .slice(-365),
+          }
+          if (isToday && !prev.moodCheckInClaimed) {
+            next = { ...next, moodCheckInClaimed: true }
+            next = applyXp(next, 10, 'mood', `Checked in feeling ${mood}`)
+          }
+          return next
+        })
+      },
+
+      setEnergy(value, dateKey) {
+        markEdit()
+        setState((prev) => {
+          const targetDate = dateKey ?? prev.lastActiveDate
+          const withoutDate = prev.energyHistory.filter((e) => e.date !== targetDate)
+          return {
+            ...prev,
+            energyHistory: [...withoutDate, { date: targetDate, value }]
+              .sort((a, b) => a.date.localeCompare(b.date))
+              .slice(-365),
+          }
+        })
+      },
+
+      // Groceries
+      addGrocery({ label, quantity, category }) {
+        const clean = label.trim().slice(0, 80)
+        if (!clean) return
+        markEdit()
+        const item: GroceryItem = {
+          id: createId('groc'),
+          label: clean,
+          quantity: quantity?.trim().slice(0, 40) || undefined,
+          category,
+          checked: false,
+        }
+        setState((prev) => ({
+          ...prev,
+          groceries: [...prev.groceries, item].slice(0, 200),
+        }))
+      },
+
+      toggleGrocery(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          groceries: prev.groceries.map((g) => (g.id === id ? { ...g, checked: !g.checked } : g)),
+        }))
+      },
+
+      removeGrocery(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          groceries: prev.groceries.filter((g) => g.id !== id),
+        }))
+      },
+
+      clearCheckedGroceries() {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          groceries: prev.groceries.filter((g) => !g.checked),
+        }))
+      },
+
+      // Skin & Hair
+      renameSkinHairDay(weekday, label) {
+        const clean = label.trim().slice(0, 40)
+        if (!clean) return
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          skinHair: {
+            ...prev.skinHair,
+            dayLabels: { ...prev.skinHair.dayLabels, [weekday]: clean },
+          },
+        }))
+      },
+
+      addRoutineStep(group, { title, note }) {
+        const clean = title.trim().slice(0, 80)
+        if (!clean) return
+        markEdit()
+        const step: RoutineStep = {
+          id: createId('step'),
+          title: clean,
+          note: note?.trim().slice(0, 200) || undefined,
+          completedDates: [],
+        }
+        setState((prev) => ({
+          ...prev,
+          skinHair: {
+            ...prev.skinHair,
+            [group]: [...prev.skinHair[group], step].slice(0, 60),
+          },
+        }))
+      },
+
+      toggleRoutineStepForDate(group, id, dateKey) {
+        markEdit()
+        setState((prev) => {
+          const target = prev.skinHair[group].find((s) => s.id === id)
+          if (!target) return prev
+          const wasDone = target.completedDates.includes(dateKey)
+          let next: SanctuaryState = {
+            ...prev,
+            skinHair: {
+              ...prev.skinHair,
+              [group]: prev.skinHair[group].map((s) =>
+                s.id === id
+                  ? { ...s, completedDates: toggleDateInList(s.completedDates, dateKey) }
+                  : s,
+              ),
+            },
+          }
+          if (!wasDone) next = applyXp(next, 5, 'skincare', `Completed ${target.title}`)
+          return next
+        })
+      },
+
+      removeRoutineStep(group, id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          skinHair: {
+            ...prev.skinHair,
+            [group]: prev.skinHair[group].filter((s) => s.id !== id),
+          },
+        }))
+      },
+
+      addSkinHairProduct({ name, category, note }) {
+        const clean = name.trim().slice(0, 80)
+        if (!clean) return
+        markEdit()
+        const prod: SkinHairProduct = {
+          id: createId('prod'),
+          name: clean,
+          category: category.trim().slice(0, 40) || 'Skincare',
+          note: note?.trim().slice(0, 200) || undefined,
+        }
+        setState((prev) => ({
+          ...prev,
+          skinHair: {
+            ...prev.skinHair,
+            products: [...prev.skinHair.products, prod].slice(0, 200),
+          },
+        }))
+      },
+
+      removeSkinHairProduct(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          skinHair: {
+            ...prev.skinHair,
+            products: prev.skinHair.products.filter((p) => p.id !== id),
+          },
+        }))
+      },
+
+      // Money (₹ INR)
+      setMonthlyIncomeInr(amount) {
+        if (!Number.isFinite(amount) || amount < 0) return
+        markEdit()
+        const safe = Math.min(100_000_000, Math.round(amount))
+        setState((prev) => ({
+          ...prev,
+          money: { ...prev.money, monthlyIncomeInr: safe },
+        }))
+      },
+
+      addRecurringBill({ title, category, amountInr, dueDay }) {
+        const clean = title.trim().slice(0, 100)
+        if (!clean || !Number.isFinite(amountInr) || amountInr <= 0) return
+        markEdit()
+        const bill: RecurringBill = {
+          id: createId('bill'),
+          title: clean,
+          category,
+          amountInr: Math.min(100_000_000, Number(amountInr.toFixed(2))),
+          dueDay: Math.max(1, Math.min(31, Math.round(dueDay))),
+          paidMonths: [],
+        }
+        setState((prev) => ({
+          ...prev,
+          money: { ...prev.money, bills: [...prev.money.bills, bill].slice(0, 100) },
+        }))
+      },
+
+      toggleBillPaidForMonth(id, yearMonth) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          money: {
+            ...prev.money,
+            bills: prev.money.bills.map((b) =>
+              b.id === id
+                ? {
+                    ...b,
+                    paidMonths: b.paidMonths.includes(yearMonth)
+                      ? b.paidMonths.filter((m) => m !== yearMonth)
+                      : [...b.paidMonths, yearMonth].sort().slice(-120),
+                  }
+                : b,
+            ),
+          },
+        }))
+      },
+
+      removeRecurringBill(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          money: { ...prev.money, bills: prev.money.bills.filter((b) => b.id !== id) },
+        }))
+      },
+
+      addFinanceEntry({ label, amount, kind, category, date }) {
+        const cleanLabel = label.trim().slice(0, 100)
+        if (!cleanLabel || !Number.isFinite(amount) || amount <= 0) return
+        markEdit()
+        const entryDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : getLocalDateKey()
+        const entry: FinanceEntry = {
+          id: createId('fin'),
+          date: entryDate,
+          label: cleanLabel,
+          amount: Math.min(100_000_000, Number(amount.toFixed(2))),
+          kind,
+          category: category.trim().slice(0, 40) || 'Other',
+        }
+        setState((prev) => {
+          let next: SanctuaryState = { ...prev, finance: [entry, ...prev.finance].slice(0, 500) }
+          if (kind === 'saving') {
+            next = applyXp(next, 15, 'finance', `Saved toward ${cleanLabel}`)
+          }
+          return next
+        })
+        notify(
+          kind === 'saving' ? 'Saving logged' : 'Expense added',
+          kind === 'saving' ? '+15 XP for mindful saving.' : `${cleanLabel} recorded.`,
+          kind === 'saving' ? 'sage' : 'neutral',
+        )
+      },
+
+      removeFinanceEntry(id) {
+        markEdit()
+        setState((prev) => ({ ...prev, finance: prev.finance.filter((f) => f.id !== id) }))
+      },
+
+      incrementNoSpendStreak() {
+        markEdit()
+        setState((prev) => {
+          const next: SanctuaryState = { ...prev, noSpendStreak: prev.noSpendStreak + 1 }
+          return applyXp(next, 15, 'finance', 'Logged a no-spend day')
+        })
+        notify('No-spend day logged', '+15 XP earned.', 'sage')
+      },
+
+      setSavingsTarget(amountInr) {
+        if (!Number.isFinite(amountInr) || amountInr < 1) return
+        markEdit()
+        const safe = Math.min(100_000_000, Math.round(amountInr))
+        setState((prev) => ({ ...prev, savingsTarget: safe }))
+      },
+
+      // Rules
+      addRule({ title, detail, category }) {
+        const clean = title.trim().slice(0, 140)
+        if (!clean) return
+        markEdit()
+        const rule: LifeRule = {
+          id: createId('rule'),
+          title: clean,
+          detail: detail?.trim().slice(0, 400) || undefined,
+          category: category.trim().slice(0, 40) || 'Daily',
+          pinned: false,
+        }
+        setState((prev) => ({ ...prev, rules: [rule, ...prev.rules].slice(0, 100) }))
+      },
+
+      toggleRulePinned(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          rules: prev.rules.map((r) => (r.id === id ? { ...r, pinned: !r.pinned } : r)),
+        }))
+      },
+
+      removeRule(id) {
+        markEdit()
+        setState((prev) => ({ ...prev, rules: prev.rules.filter((r) => r.id !== id) }))
+      },
+
+      // Legacy wellness / notebook
+      setWorkoutSets(sets) {
+        markEdit()
+        setState((prev) => {
+          const clamped = Math.min(prev.workout.totalSets, Math.max(0, Math.round(sets)))
+          const delta = clamped - prev.workout.completedSets
+          if (delta === 0) return prev
+          let next: SanctuaryState = {
+            ...prev,
+            workout: { ...prev.workout, completedSets: clamped },
+          }
+          if (clamped === prev.workout.totalSets && !prev.workoutGoalClaimed) {
+            next = { ...next, workoutGoalClaimed: true }
+            next = applyXp(next, 35, 'workout', `Finished ${prev.workout.title}`)
+            queueMicrotask(() => notify('Workout complete', '+35 XP earned for moving your body.', 'peach'))
+          } else if (delta > 0) {
+            next = applyXp(next, 5, 'workout', `Completed set ${clamped} of ${prev.workout.totalSets}`)
+          }
+          return next
+        })
+      },
+
+      setWorkoutMode(mode) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          workout: { ...prev.workout, mode },
+        }))
+      },
+
+      setWorkoutSteps(steps) {
+        markEdit()
+        setState((prev) => {
+          const clamped = Math.min(100_000, Math.max(0, Math.round(steps)))
+          if (clamped === prev.workout.steps) return prev
+          let next: SanctuaryState = {
+            ...prev,
+            workout: { ...prev.workout, steps: clamped },
+          }
+          if (clamped >= prev.workout.stepTarget && !prev.workoutGoalClaimed) {
+            next = { ...next, workoutGoalClaimed: true }
+            next = applyXp(next, 35, 'workout', `Reached ${prev.workout.stepTarget.toLocaleString('en-IN')} daily steps`)
+            queueMicrotask(() => notify('Step goal reached', '+35 XP earned for completing your walk.', 'peach'))
+          }
+          return next
+        })
+      },
+
+      setWorkoutStepTarget(target) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          workout: {
+            ...prev.workout,
+            stepTarget: Math.min(50_000, Math.max(500, Math.round(target))),
+          },
+        }))
+      },
+
+      toggleMeditationDone() {
+        markEdit()
+        setState((prev) => {
+          const completing = !prev.meditation.completedToday
+          let next: SanctuaryState = {
+            ...prev,
+            meditation: {
+              ...prev.meditation,
+              completedToday: completing,
+              totalSessions: completing
+                ? prev.meditation.totalSessions + 1
+                : Math.max(0, prev.meditation.totalSessions - 1),
+            },
+          }
+          next = applyXp(
+            next,
+            completing ? 20 : -20,
+            'meditation',
+            `Completed ${prev.meditation.durationMinutes} min meditation`,
+          )
+          return next
+        })
+      },
+
+      completeBreathingSession(minutes) {
+        markEdit()
+        const xp = Math.max(10, Math.round(minutes) * 8)
+        setState((prev) => {
+          const next: SanctuaryState = { ...prev, breathingSessions: prev.breathingSessions + 1 }
+          return applyXp(next, xp, 'breathing', `${minutes} min breathing session`)
+        })
+        notify('Session complete', `Mind settled. +${xp} XP added to your forest.`, 'sage')
+      },
+
+      toggleSkincare(id) {
+        markEdit()
+        setState((prev) => {
+          const target = prev.skincare.find((r) => r.id === id)
+          if (!target) return prev
+          const completing = !target.done
+          let next: SanctuaryState = {
+            ...prev,
+            skincare: prev.skincare.map((r) => (r.id === id ? { ...r, done: completing } : r)),
+          }
+          next = applyXp(next, completing ? 10 : -10, 'skincare', `${target.label} skincare routine`)
+          return next
+        })
+      },
+
+      setLastNightSleep(hours) {
+        markEdit()
+        const safe = Math.min(14, Math.max(2, Number(hours.toFixed(1))))
+        setState((prev) => {
+          const nextWeek = [...prev.sleep.weekHours]
+          nextWeek[6] = safe
+          return { ...prev, sleep: { ...prev.sleep, lastNightHours: safe, weekHours: nextWeek } }
+        })
+      },
+
+      updateBookProgress(id, currentPage, minutesDelta = 0) {
+        markEdit()
+        setState((prev) => {
+          const book = prev.bookshelf.find((b) => b.id === id)
+          if (!book) return prev
+          const clampedPage = Math.min(book.totalPages, Math.max(0, Math.round(currentPage)))
+          const progress = Math.round((clampedPage / book.totalPages) * 100)
+          const completed = clampedPage >= book.totalPages
+          const justFinished = completed && !book.completed
+
+          let next: SanctuaryState = {
+            ...prev,
+            activeBookId: id,
+            bookshelf: prev.bookshelf.map((b) =>
+              b.id === id
+                ? {
+                    ...b,
+                    currentPage: clampedPage,
+                    progress,
+                    completed,
+                    minutesToday: Math.max(0, (b.minutesToday ?? 0) + minutesDelta),
+                  }
+                : b,
+            ),
+          }
+
+          if (justFinished) {
+            next = applyXp(next, 60, 'reading', `Finished reading ${book.title}`)
+            queueMicrotask(() => notify('Book finished', `Completed "${book.title}". +60 XP!`, 'sage'))
+          } else if (clampedPage > book.currentPage) {
+            next = applyXp(next, 10, 'reading', `Read to p. ${clampedPage} of ${book.title}`)
+          }
+          return next
+        })
+      },
+
+      updateBookNotes(id, notes) {
+        markEdit()
+        const clean = notes.slice(0, 4000)
+        setState((prev) => ({
+          ...prev,
+          bookshelf: prev.bookshelf.map((b) => (b.id === id ? { ...b, notes: clean } : b)),
+        }))
+      },
+
+      setActiveBook(id) {
+        markEdit()
+        setState((prev) =>
+          prev.bookshelf.some((b) => b.id === id) ? { ...prev, activeBookId: id } : prev,
+        )
+      },
+
+      addBook({ title, author, totalPages, coverColor, notes }) {
+        const cleanTitle = title.trim().slice(0, 120)
+        if (!cleanTitle) return
+        markEdit()
+        const id = createId('book')
+        const entry: BookEntry = {
+          id,
+          title: cleanTitle,
+          author: author.trim().slice(0, 100) || 'Unknown Author',
+          totalPages: Math.min(5000, Math.max(10, Math.round(totalPages))),
+          currentPage: 0,
+          progress: 0,
+          completed: false,
+          coverColor,
+          notes: notes?.trim().slice(0, 4000) || undefined,
+          minutesToday: 0,
+        }
+        setState((prev) => ({
+          ...prev,
+          bookshelf: [...prev.bookshelf, entry].slice(0, 200),
+          activeBookId: id,
+        }))
+        notify('Book added', `"${cleanTitle}" is on your shelf.`, 'neutral')
+      },
+
+      removeBook(id) {
+        markEdit()
+        setState((prev) => {
+          const remaining = prev.bookshelf.filter((b) => b.id !== id)
+          return {
+            ...prev,
+            bookshelf: remaining,
+            activeBookId:
+              prev.activeBookId === id ? (remaining[0]?.id ?? '') : prev.activeBookId,
+          }
+        })
+      },
+
+      addGoal({ title, category, progress = 0, targetDate, note }) {
+        const clean = title.trim().slice(0, 120)
+        if (!clean) return
+        markEdit()
+        const goal: GoalEntry = {
+          id: createId('goal'),
+          title: clean,
+          category,
+          progress: Math.min(100, Math.max(0, Math.round(progress))),
+          targetDate: targetDate?.trim().slice(0, 20) || undefined,
+          note: note?.trim().slice(0, 500) || undefined,
+        }
+        setState((prev) => ({ ...prev, goals: [goal, ...prev.goals].slice(0, 100) }))
+        notify('Goal created', `Added "${clean}".`, 'peach')
+      },
+
+      updateGoalProgress(id, progress) {
+        markEdit()
+        setState((prev) => {
+          const target = prev.goals.find((g) => g.id === id)
+          if (!target) return prev
+          const clamped = Math.min(100, Math.max(0, Math.round(progress)))
+          let next: SanctuaryState = {
+            ...prev,
+            goals: prev.goals.map((g) => (g.id === id ? { ...g, progress: clamped } : g)),
+          }
+          if (clamped === 100 && target.progress < 100) {
+            next = applyXp(next, 50, 'goal', `Completed goal: ${target.title}`)
+            queueMicrotask(() => notify('Goal achieved', `"${target.title}" reached 100%! +50 XP`, 'peach'))
+          }
+          return next
+        })
+      },
+
+      removeGoal(id) {
+        markEdit()
+        setState((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== id) }))
+      },
+
+      addJournalEntry({ title, content, mood, gratitude }) {
+        const cleanContent = content.trim().slice(0, 10000)
+        if (!cleanContent) return
+        markEdit()
+        const entry: JournalEntry = {
+          id: createId('journal'),
+          date: getLocalDateKey(),
+          title: title.trim().slice(0, 140) || 'Daily Reflection',
+          content: cleanContent,
+          mood,
+          gratitude: gratitude.map((g) => g.trim().slice(0, 200)).filter(Boolean).slice(0, 5),
+          createdAt: new Date().toISOString(),
+        }
+        setState((prev) => {
+          const next: SanctuaryState = {
+            ...prev,
+            journal: [entry, ...prev.journal].slice(0, 200),
+          }
+          return applyXp(next, 25, 'journal', `Journaled: ${entry.title}`)
+        })
+        notify('Entry saved', 'Your reflection is stored privately. +25 XP', 'lavender')
+      },
+
+      removeJournalEntry(id) {
+        markEdit()
+        setState((prev) => ({ ...prev, journal: prev.journal.filter((j) => j.id !== id) }))
+      },
+
+      addVisionItem({ label, note, colorFrom, colorTo, imageUrl }) {
+        const cleanLabel = label.trim().slice(0, 80)
+        if (!cleanLabel) return
+        markEdit()
+        const safeUrl = imageUrl ? sanitizeImageUrl(imageUrl) : undefined
+        const item: VisionItem = {
+          id: createId('vision'),
+          label: cleanLabel,
+          note: note?.trim().slice(0, 400) || undefined,
+          colorFrom,
+          colorTo,
+          imageUrl: safeUrl,
+        }
+        setState((prev) => ({ ...prev, visionItems: [...prev.visionItems, item].slice(0, 60) }))
+        notify('Vision added', `"${cleanLabel}" pinned to your board.`, 'peach')
+      },
+
+      removeVisionItem(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          visionItems: prev.visionItems.filter((v) => v.id !== id),
+        }))
+      },
+
+      updateSettings(patch) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          settings: {
+            ...prev.settings,
+            ...patch,
+            name:
+              typeof patch.name === 'string'
+                ? patch.name.trim().slice(0, 40)
+                : prev.settings.name,
+            dailyIntention:
+              typeof patch.dailyIntention === 'string'
+                ? patch.dailyIntention.trim().slice(0, 140) || prev.settings.dailyIntention
+                : prev.settings.dailyIntention,
+            moodNote:
+              typeof patch.moodNote === 'string'
+                ? patch.moodNote.slice(0, 180)
+                : prev.settings.moodNote,
+          },
+        }))
+      },
+
+      exportBackupJson() {
+        return JSON.stringify(stateRef.current, null, 2)
+      },
+
+      importBackupJson(jsonText) {
+        if (getUtf8ByteLength(jsonText) > MAX_IMPORT_BYTES) {
+          return { ok: false, error: 'Backup file is too large (max 1 MB).' }
+        }
+        try {
+          const parsed: unknown = JSON.parse(jsonText)
+          if (isNewerSchemaVersion(parsed)) {
+            return {
+              ok: false,
+              error: 'This backup was created by a newer version of Sanctuary. Refresh first.',
+            }
+          }
+          const validated = validateSanctuaryState(parsed, createEmptyState())
+          if (!validated) {
+            return { ok: false, error: 'This file does not look like a valid Sthir backup.' }
+          }
+          markEdit()
+          setState(rolloverIfNewDay(validated))
+          notify('Backup restored', 'Your Sthir data has been loaded safely.', 'sage')
+          return { ok: true }
+        } catch {
+          return { ok: false, error: 'Could not read JSON. Check the file and try again.' }
+        }
+      },
+
+      applyCloudState(nextState) {
+        const validated = validateSanctuaryState(nextState, createEmptyState())
+        if (!validated) return
+        setState(rolloverIfNewDay(validated))
+      },
+
+      clearLocalCache() {
+        storage.remove()
+      },
+
+      resetToSeed() {
+        markEdit()
+        const fresh = createEmptyState()
+        setState(fresh)
+        notify('Data cleared', 'Sthir is fresh and empty.', 'neutral')
+      },
+
+      dismissToast,
+      dismissLevelUp,
+      notify,
+    }),
+    [applyXp, dismissLevelUp, dismissToast, markEdit, notify, storage],
+  )
+
+  const meta = useMemo<SanctuaryMeta>(
+    () => ({
+      levelInfo: getLevelInfo(state.xp),
+      todayProgress: calculateTodayProgress(state),
+      lifeBalance: calculateLifeBalance(state),
+      achievements: evaluateAchievements(state),
+      activeBook: state.bookshelf.find((b) => b.id === state.activeBookId) ?? state.bookshelf[0],
+      timeContext: resolveTimeContext(
+        state.settings.skyMode === 'auto' &&
+          getThemeDefinition(state.settings.theme).mode === 'dark'
+          ? 'dusk'
+          : state.settings.skyMode,
+      ),
+      toasts,
+      levelUpEvent,
+    }),
+    [levelUpEvent, state, toasts],
+  )
+
+  const value = useMemo<SanctuaryContextValue>(
+    () => ({ state, actions, meta }),
+    [actions, meta, state],
+  )
+
+  return <SanctuaryContext value={value}>{children}</SanctuaryContext>
+}
+
+// oxlint-disable-next-line react/only-export-components
+export function useSanctuary(): SanctuaryContextValue {
+  const ctx = use(SanctuaryContext)
+  if (!ctx) {
+    throw new Error('useSanctuary must be used within a SanctuaryProvider')
+  }
+  return ctx
+}

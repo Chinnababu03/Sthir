@@ -1,0 +1,435 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,400..600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --font-serif: 'Fraunces', ui-serif, Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-journal: 'Newsreader', ui-serif, Georgia, serif;
+  --font-metric: 'Outfit', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+
+  --color-cream-50: #ffffff;
+  --color-cream-100: #e7e9ed;
+  --color-cream-200: #eceef2;
+  --color-cream-300: #d8dce3;
+
+  --color-sage-100: #e4ede1;
+  --color-sage-200: #cbddc6;
+  --color-sage-300: #a4c39c;
+  --color-sage-400: #7da275;
+  --color-sage-500: #63875b;
+  --color-sage-600: #4c6c46;
+
+  --color-lavender-100: #ebe7f4;
+  --color-lavender-200: #d7cee9;
+  --color-lavender-300: #b2a3d4;
+  --color-lavender-400: #8c78ba;
+  --color-lavender-900: #242138;
+  --color-lavender-950: #171528;
+
+  --color-peach-100: #f8ebe0;
+  --color-peach-200: #f1d4bb;
+  --color-peach-300: #e7b992;
+  --color-peach-400: #d89660;
+
+  --color-pink-100: #f6e7ec;
+  --color-pink-200: #eccad5;
+  --color-pink-300: #dba5b7;
+
+  --color-beige-100: #f0ece6;
+  --color-beige-200: #e1d9ce;
+  --color-beige-300: #cfc4b5;
+
+  --color-brown-400: #696c75;
+  --color-brown-500: #555861;
+  --color-brown-600: #35373e;
+  --color-brown-700: #16171a;
+
+  --shadow-soft: 0 4px 16px rgba(18, 20, 26, 0.05), 0 12px 32px rgba(18, 20, 26, 0.06);
+  --shadow-soft-lg: 0 8px 24px rgba(18, 20, 26, 0.08), 0 20px 48px rgba(18, 20, 26, 0.1);
+
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.75rem;
+}
+
+/* ============================================================================
+   7 Full-Surface Themes — WCAG AA ink-muted (>= 4.5:1) & semantic active pills
+   ============================================================================ */
+
+:root,
+:root[data-theme='pearl'] {
+  color-scheme: light;
+  --color-cream-50: #ffffff;
+  --color-cream-100: #e6e8ec;
+  --color-cream-200: #eceef2;
+  --color-cream-300: #d4d8e0;
+  --color-brown-400: #5e626c;
+  --color-brown-500: #4c5059;
+  --color-brown-600: #2f3239;
+  --color-brown-700: #141518;
+  --ink-muted: #535762;
+  --accent-soft: #e3ece0;
+  --accent-mid: #a4c39c;
+  --accent-main: #6a8f63;
+  --accent-deep: #435f3e;
+  --pill-active-bg: #141518;
+  --pill-active-fg: #fdfdfe;
+  --frost-orb-1: rgba(203, 224, 198, 0.72);
+  --frost-orb-2: rgba(244, 214, 191, 0.68);
+  --frost-orb-3: rgba(214, 204, 236, 0.62);
+  --frost-orb-4: rgba(196, 214, 230, 0.58);
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-bg-strong: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.92);
+  --glass-edge: rgba(20, 22, 28, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.96);
+  --shadow-frost: 0 8px 28px rgba(20, 22, 28, 0.06), inset 0 1px 0 var(--glass-highlight);
+  --shadow-frost-lg: 0 14px 40px rgba(20, 22, 28, 0.09), inset 0 1px 0 var(--glass-highlight);
+}
+
+:root[data-theme='meadow'] {
+  color-scheme: light;
+  --color-cream-50: #fdfbf7;
+  --color-cream-100: #efe9dc;
+  --color-cream-200: #e7dfd0;
+  --color-cream-300: #d5cbb8;
+  --color-brown-400: #6b5847;
+  --color-brown-500: #5c4b3c;
+  --color-brown-600: #46382c;
+  --color-brown-700: #2f241b;
+  --ink-muted: #5c4b3c;
+  --accent-soft: #e3ece0;
+  --accent-mid: #a9c297;
+  --accent-main: #607d4c;
+  --accent-deep: #415831;
+  --pill-active-bg: #2f241b;
+  --pill-active-fg: #fdfbf7;
+  --frost-orb-1: rgba(168, 198, 148, 0.68);
+  --frost-orb-2: rgba(246, 206, 174, 0.62);
+  --frost-orb-3: rgba(214, 200, 232, 0.56);
+  --frost-orb-4: rgba(235, 218, 184, 0.55);
+  --glass-bg: rgba(253, 251, 247, 0.62);
+  --glass-bg-strong: rgba(253, 251, 247, 0.74);
+  --glass-border: rgba(255, 255, 255, 0.88);
+  --glass-edge: rgba(66, 52, 41, 0.09);
+  --glass-highlight: rgba(255, 255, 255, 0.94);
+  --shadow-frost: 0 8px 28px rgba(47, 36, 27, 0.07), inset 0 1px 0 var(--glass-highlight);
+  --shadow-frost-lg: 0 14px 40px rgba(47, 36, 27, 0.1), inset 0 1px 0 var(--glass-highlight);
+}
+
+:root[data-theme='monsoon'] {
+  color-scheme: light;
+  --color-cream-50: #f9fcfc;
+  --color-cream-100: #dde8ec;
+  --color-cream-200: #d5e3e8;
+  --color-cream-300: #bdd0d6;
+  --color-brown-400: #466069;
+  --color-brown-500: #3a525b;
+  --color-brown-600: #273e46;
+  --color-brown-700: #162930;
+  --ink-muted: #3a525b;
+  --accent-soft: #d6eaed;
+  --accent-mid: #8dbac0;
+  --accent-main: #2d696d;
+  --accent-deep: #1d494d;
+  --pill-active-bg: #162930;
+  --pill-active-fg: #f8fbfc;
+  --frost-orb-1: rgba(132, 188, 196, 0.7);
+  --frost-orb-2: rgba(182, 206, 232, 0.62);
+  --frost-orb-3: rgba(176, 218, 204, 0.56);
+  --frost-orb-4: rgba(212, 208, 232, 0.48);
+  --glass-bg: rgba(249, 252, 252, 0.6);
+  --glass-bg-strong: rgba(249, 252, 252, 0.74);
+  --glass-border: rgba(255, 255, 255, 0.9);
+  --glass-edge: rgba(22, 41, 48, 0.09);
+  --glass-highlight: rgba(255, 255, 255, 0.95);
+  --shadow-frost: 0 8px 28px rgba(22, 41, 48, 0.07), inset 0 1px 0 var(--glass-highlight);
+  --shadow-frost-lg: 0 14px 40px rgba(22, 41, 48, 0.1), inset 0 1px 0 var(--glass-highlight);
+}
+
+:root[data-theme='sandalwood'] {
+  color-scheme: light;
+  --color-cream-50: #fcf7f0;
+  --color-cream-100: #ece0d0;
+  --color-cream-200: #e6d6c3;
+  --color-cream-300: #d3bfa8;
+  --color-brown-400: #6d4f3d;
+  --color-brown-500: #5c4030;
+  --color-brown-600: #483023;
+  --color-brown-700: #311f15;
+  --ink-muted: #5c4030;
+  --accent-soft: #f5ddd0;
+  --accent-mid: #dfa284;
+  --accent-main: #a8522f;
+  --accent-deep: #78361a;
+  --pill-active-bg: #311f15;
+  --pill-active-fg: #fcf7f0;
+  --frost-orb-1: rgba(232, 174, 134, 0.66);
+  --frost-orb-2: rgba(242, 208, 162, 0.62);
+  --frost-orb-3: rgba(224, 186, 194, 0.52);
+  --frost-orb-4: rgba(206, 212, 182, 0.45);
+  --glass-bg: rgba(252, 247, 240, 0.62);
+  --glass-bg-strong: rgba(252, 247, 240, 0.74);
+  --glass-border: rgba(255, 252, 247, 0.9);
+  --glass-edge: rgba(49, 31, 21, 0.09);
+  --glass-highlight: rgba(255, 253, 249, 0.95);
+  --shadow-frost: 0 8px 28px rgba(49, 31, 21, 0.08), inset 0 1px 0 var(--glass-highlight);
+  --shadow-frost-lg: 0 14px 40px rgba(49, 31, 21, 0.11), inset 0 1px 0 var(--glass-highlight);
+}
+
+:root[data-theme='lotus'] {
+  color-scheme: light;
+  --color-cream-50: #fefafd;
+  --color-cream-100: #efe2e8;
+  --color-cream-200: #ead8e0;
+  --color-cream-300: #d8c0cb;
+  --color-brown-400: #6c4d5b;
+  --color-brown-500: #5c3f4d;
+  --color-brown-600: #482e3b;
+  --color-brown-700: #331f29;
+  --ink-muted: #5c3f4d;
+  --accent-soft: #f5dfea;
+  --accent-mid: #d9a7be;
+  --accent-main: #9d4e70;
+  --accent-deep: #6f334d;
+  --pill-active-bg: #331f29;
+  --pill-active-fg: #fefafd;
+  --frost-orb-1: rgba(238, 178, 204, 0.68);
+  --frost-orb-2: rgba(216, 198, 238, 0.6);
+  --frost-orb-3: rgba(250, 212, 192, 0.54);
+  --frost-orb-4: rgba(202, 222, 216, 0.44);
+  --glass-bg: rgba(254, 250, 253, 0.62);
+  --glass-bg-strong: rgba(254, 250, 253, 0.74);
+  --glass-border: rgba(255, 255, 255, 0.9);
+  --glass-edge: rgba(51, 31, 41, 0.09);
+  --glass-highlight: rgba(255, 255, 255, 0.95);
+  --shadow-frost: 0 8px 28px rgba(51, 31, 41, 0.07), inset 0 1px 0 var(--glass-highlight);
+  --shadow-frost-lg: 0 14px 40px rgba(51, 31, 41, 0.1), inset 0 1px 0 var(--glass-highlight);
+}
+
+:root[data-theme='twilight'] {
+  color-scheme: dark;
+  --color-cream-50: #242038;
+  --color-cream-100: #110e1c;
+  --color-cream-200: #2e2948;
+  --color-cream-300: #423b63;
+  --color-brown-400: #b2a9cf;
+  --color-brown-500: #c6bee0;
+  --color-brown-600: #e0daf0;
+  --color-brown-700: #f6f3fc;
+  --ink-muted: #c2badd;
+  --color-sage-100: #263930;
+  --color-lavender-100: #30284e;
+  --color-peach-100: #3f2d2c;
+  --color-pink-100: #3e2839;
+  --accent-soft: #332c54;
+  --accent-mid: #7c67bd;
+  --accent-main: #b49ef2;
+  --accent-deep: #e2dafd;
+  --pill-active-bg: #f6f3fc;
+  --pill-active-fg: #181427;
+  --frost-orb-1: rgba(128, 98, 224, 0.42);
+  --frost-orb-2: rgba(218, 132, 182, 0.28);
+  --frost-orb-3: rgba(86, 152, 214, 0.28);
+  --frost-orb-4: rgba(102, 192, 168, 0.2);
+  --glass-bg: rgba(34, 29, 54, 0.56);
+  --glass-bg-strong: rgba(30, 26, 48, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.2);
+  --shadow-frost: 0 10px 34px rgba(4, 3, 12, 0.46), inset 0 1px 0 var(--glass-highlight);
+  --shadow-frost-lg: 0 16px 46px rgba(4, 3, 12, 0.56), inset 0 1px 0 var(--glass-highlight);
+}
+
+:root[data-theme='forest'] {
+  color-scheme: dark;
+  --color-cream-50: #1e2922;
+  --color-cream-100: #0d1410;
+  --color-cream-200: #26342c;
+  --color-cream-300: #384b40;
+  --color-brown-400: #a4baa9;
+  --color-brown-500: #b8ccc0;
+  --color-brown-600: #d5e3da;
+  --color-brown-700: #eef4ef;
+  --ink-muted: #b4c9bc;
+  --color-sage-100: #253b2c;
+  --color-lavender-100: #2b293d;
+  --color-peach-100: #3b2d24;
+  --color-pink-100: #3a272f;
+  --accent-soft: #263b2d;
+  --accent-mid: #638e5f;
+  --accent-main: #98c790;
+  --accent-deep: #d6f0d4;
+  --pill-active-bg: #eef4ef;
+  --pill-active-fg: #121b16;
+  --frost-orb-1: rgba(102, 168, 108, 0.36);
+  --frost-orb-2: rgba(214, 174, 114, 0.2);
+  --frost-orb-3: rgba(70, 148, 144, 0.26);
+  --frost-orb-4: rgba(138, 176, 130, 0.22);
+  --glass-bg: rgba(26, 37, 30, 0.58);
+  --glass-bg-strong: rgba(22, 32, 26, 0.74);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.16);
+  --shadow-frost: 0 10px 34px rgba(3, 8, 5, 0.48), inset 0 1px 0 var(--glass-highlight);
+  --shadow-frost-lg: 0 16px 46px rgba(3, 8, 5, 0.58), inset 0 1px 0 var(--glass-highlight);
+}
+
+/* Multi-zone typography pairings */
+:root,
+:root[data-font='studio'] {
+  --font-serif: 'Fraunces', ui-serif, Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-journal: 'Newsreader', ui-serif, Georgia, serif;
+  --font-metric: 'Outfit', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+}
+
+:root[data-font='atelier'] {
+  --font-serif: 'Cormorant Garamond', ui-serif, Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-journal: 'Newsreader', ui-serif, Georgia, serif;
+  --font-metric: 'Outfit', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+}
+
+:root[data-font='clean'] {
+  --font-serif: 'Outfit', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-journal: 'Newsreader', ui-serif, Georgia, serif;
+  --font-metric: 'Outfit', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+}
+
+/* Dark theme filled-accent button contrast */
+:root[data-theme='twilight'] .bg-\[var\(--accent-main\)\],
+:root[data-theme='forest'] .bg-\[var\(--accent-main\)\] {
+  color: #14121d;
+}
+
+/* GPU-safe fixed frost backdrop (replaces janky background-attachment: fixed on iOS) */
+.frost-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--color-cream-100);
+  background-image:
+    radial-gradient(ellipse 52% 48% at 14% 16%, var(--frost-orb-1) 0%, transparent 72%),
+    radial-gradient(ellipse 48% 46% at 86% 18%, var(--frost-orb-2) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 48% at 72% 84%, var(--frost-orb-3) 0%, transparent 72%),
+    radial-gradient(ellipse 44% 42% at 22% 82%, var(--frost-orb-4) 0%, transparent 70%);
+}
+
+/* Distinct font zone utilities */
+.font-journal {
+  font-family: var(--font-journal);
+  font-optical-sizing: auto;
+  letter-spacing: -0.005em;
+}
+
+.font-metric {
+  font-family: var(--font-metric);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+
+.pill-active {
+  background-color: var(--pill-active-bg);
+  color: var(--pill-active-fg);
+}
+
+/* Frost Glass Surfaces — lower blur on mobile to protect GPU compositing */
+.glass-card {
+  background-color: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-frost), 0 0 0 1px var(--glass-edge);
+  backdrop-filter: blur(16px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+}
+
+.glass-chrome {
+  background-color: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-frost), 0 0 0 1px var(--glass-edge);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+}
+
+@media (min-width: 768px) {
+  .glass-card {
+    backdrop-filter: blur(22px) saturate(155%);
+    -webkit-backdrop-filter: blur(22px) saturate(155%);
+  }
+
+  .glass-chrome {
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+  }
+}
+
+.glass-card:hover {
+  box-shadow: var(--shadow-frost-lg), 0 0 0 1px var(--glass-edge);
+}
+
+/* Classic Solid Paper mode override */
+:root[data-surface='paper'] .glass-card,
+:root[data-surface='paper'] .glass-chrome {
+  background-color: var(--color-cream-50);
+  border: 1px solid var(--color-cream-300);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-card,
+  .glass-chrome {
+    background-color: var(--color-cream-50);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-cream-300;
+  }
+
+  html.native-smooth-scroll {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply text-brown-700 font-sans antialiased;
+    background-color: var(--color-cream-100);
+    min-height: 100vh;
+    transition: color 200ms ease;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-serif text-brown-700;
+    letter-spacing: -0.015em;
+  }
+
+  button:not(:disabled),
+  a[href],
+  input,
+  textarea,
+  select {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--accent-main)] focus-visible:ring-offset-cream-50;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
