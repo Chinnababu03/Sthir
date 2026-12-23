@@ -233,8 +233,8 @@ export function isNewerSchemaVersion(raw: unknown): boolean {
 }
 
 /**
- * Validates optional user-supplied image URLs strictly to https/http origins.
- * Rejects javascript:, data:, vbscript:, file:, and malformed URLs to prevent XSS.
+ * Validates optional user-supplied image URLs strictly to https origins without embedded credentials.
+ * Rejects http:, javascript:, data:, vbscript:, file:, and malformed URLs to prevent XSS & mixed content.
  */
 export function sanitizeImageUrl(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined
@@ -242,13 +242,35 @@ export function sanitizeImageUrl(raw: unknown): string | undefined {
   if (!trimmed || trimmed.length > 1000) return undefined
   try {
     const parsed = new URL(trimmed)
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return undefined
-    }
+    if (parsed.protocol !== 'https:') return undefined
+    if (parsed.username || parsed.password) return undefined
+    if (parsed.href.length > 1000) return undefined
     return parsed.href
   } catch {
     return undefined
   }
+}
+
+/**
+ * Checks whether an untrusted JSON object actually looks like a Sthir/Sanctuary backup
+ * before allowing import (prevents `{}` or unrelated JSON files from wiping local/cloud state).
+ */
+export function isLikelySanctuaryBackup(raw: unknown): boolean {
+  if (!isRecord(raw)) return false
+  const hasSchemaVersion = typeof raw.schemaVersion === 'number' && Number.isFinite(raw.schemaVersion)
+  const recognizedKeys = [
+    'habits',
+    'goals',
+    'books',
+    'journal',
+    'finance',
+    'scheduleItems',
+    'skinHair',
+    'money',
+    'settings',
+  ]
+  const matches = recognizedKeys.filter((k) => k in raw).length
+  return hasSchemaVersion && matches >= 2
 }
 
 /** Clamps a numeric value safely into [min, max]. */

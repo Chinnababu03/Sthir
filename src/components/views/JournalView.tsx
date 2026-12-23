@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardSubtitle, CardTitle } from '@/components/ui/card'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
 import { formatFullDate } from '@/lib/format'
+import { useAuth } from '@/store/AuthContext'
 import { useSanctuary } from '@/store/SanctuaryContext'
 import type { MoodOption } from '@/types'
 import { PageHeader } from './PageHeader'
@@ -12,6 +13,7 @@ const moodLabels: MoodOption[] = ['great', 'good', 'okay', 'low', 'rough']
 
 export function JournalView() {
   const { state, actions } = useSanctuary()
+  const { user } = useAuth()
   const rootRef = useRef<HTMLDivElement | null>(null)
   useRouteMotion(rootRef)
   const [title, setTitle] = useState('')
@@ -52,7 +54,11 @@ export function JournalView() {
       <div data-motion="reveal">
       <PageHeader
         title="Journal"
-        subtitle="A private place to untangle thoughts. Stored only on this device."
+        subtitle={
+          user
+            ? 'A private place to untangle thoughts. Synced privately to your account (not end-to-end encrypted).'
+            : 'A private place to untangle thoughts. Stored locally on this device.'
+        }
       />
       </div>
 

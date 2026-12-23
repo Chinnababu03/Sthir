@@ -1,15 +1,19 @@
 import { UserButton } from '@clerk/react'
+import gsap from 'gsap'
 import { Menu, Search, Settings } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
 import { ToastViewport } from '@/components/ui/toast'
+import { useDialogFocus } from '@/hooks/useDialogFocus'
 import { calculateDayPillars, getLocalDateKey } from '@/lib/gamification'
+import { prefersReducedMotion } from '@/lib/motion'
 import { routeHref } from '@/lib/router'
 import { useAuth } from '@/store/AuthContext'
 import { useSanctuary } from '@/store/SanctuaryContext'
 import type { RouteId } from '@/types'
 import { CommandPalette } from './CommandPalette'
 import { CreateModal } from './CreateModal'
+import { FocusPill } from './FocusPill'
 import { LenisProvider, useLenisControl } from './LenisProvider'
 import { MobileNav } from './MobileNav'
 import { ScrollProgressBar } from './ScrollProgressBar'
@@ -29,8 +33,28 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
   const [createOpen, setCreateOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const drawerRef = useRef<HTMLDivElement | null>(null)
+  const drawerPanelRef = useRef<HTMLDivElement | null>(null)
 
   const todayPillars = calculateDayPillars(state, getLocalDateKey()).pillars
+
+  useDialogFocus({
+    open: drawerOpen,
+    containerRef: drawerRef,
+    onClose: () => setDrawerOpen(false),
+  })
+
+  useLayoutEffect(() => {
+    if (!drawerOpen || !drawerPanelRef.current || prefersReducedMotion()) return
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        drawerPanelRef.current,
+        { x: '-100%' },
+        { x: '0%', duration: 0.28, ease: 'power3.out', clearProps: 'transform' },
+      )
+    })
+    return () => ctx.revert()
+  }, [drawerOpen])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -46,12 +70,7 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
   useEffect(() => {
     if (!drawerOpen) return
     pause()
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setDrawerOpen(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
     return () => {
-      window.removeEventListener('keydown', onKeyDown)
       resume()
     }
   }, [drawerOpen, pause, resume])
@@ -157,6 +176,7 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
       {/* Tablet & Mobile slide-over Sidebar drawer */}
       {drawerOpen ? (
         <div
+          ref={drawerRef}
           className="fixed inset-0 z-50 flex lg:hidden"
           role="dialog"
           aria-modal="true"
@@ -169,7 +189,7 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
             onClick={() => setDrawerOpen(false)}
             className="absolute inset-0 bg-brown-700/25 backdrop-blur-[2px] cursor-pointer"
           />
-          <div className="relative z-10 h-full">
+          <div ref={drawerPanelRef} className="relative z-10 h-full">
             <Sidebar
               activeRoute={activeRoute}
               onNavigate={onNavigate}
@@ -198,6 +218,7 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
         onOpenCreate={() => setCreateOpen(true)}
       />
       <CreateModal open={createOpen} onClose={() => setCreateOpen(false)} />
+      <FocusPill />
       <ToastViewport />
     </div>
   )

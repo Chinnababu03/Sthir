@@ -38,7 +38,10 @@ export async function ensureProfile(userId: string, state: SanctuaryState): Prom
     { onConflict: 'id' },
   )
 
-  if (error) return { ok: false, error: error.message }
+  if (error) {
+    if (import.meta.env.DEV) console.warn('[Sthir Sync:profile]', error.code, error.message)
+    return { ok: false, error: 'Could not sync profile right now. Please try again.' }
+  }
   return { ok: true }
 }
 
@@ -68,7 +71,10 @@ export async function pushSnapshotToCloud(
     .select('updated_at')
     .single()
 
-  if (error) return { ok: false, error: error.message }
+  if (error) {
+    if (import.meta.env.DEV) console.warn('[Sthir Sync:push]', error.code, error.message)
+    return { ok: false, error: 'Could not save to cloud right now. Your changes stay safe locally.' }
+  }
   return { ok: true, data: data?.updated_at }
 }
 
@@ -89,7 +95,10 @@ export async function pullSnapshotFromCloud(
     .eq('user_id', userId)
     .maybeSingle()
 
-  if (error) return { ok: false, error: error.message }
+  if (error) {
+    if (import.meta.env.DEV) console.warn('[Sthir Sync:pull]', error.code, error.message)
+    return { ok: false, error: 'Could not load cloud backup right now. Please try again.' }
+  }
   if (!data) return { ok: true, data: null }
 
   if (data.schema_version > SCHEMA_VERSION || isNewerSchemaVersion(data.state)) {

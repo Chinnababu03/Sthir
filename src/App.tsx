@@ -1,9 +1,22 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { AppShell } from '@/components/layout/AppShell'
 import { useLenisControl } from '@/components/layout/LenisProvider'
+import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { TodayView } from '@/components/views/TodayView'
 import { parseRouteHash, routeHref } from '@/lib/router'
 import type { GrowthTab, NotebookTab, RouteId } from '@/types'
+
+const ROUTE_TITLES: Record<RouteId, string> = {
+  today: 'Today',
+  wellness: 'Wellness',
+  calendar: 'Calendar',
+  groceries: 'Groceries',
+  'skin-hair': 'Skin & Hair',
+  notebook: 'Notebook',
+  money: 'Money',
+  growth: 'Growth',
+  settings: 'Settings',
+}
 
 const WellnessView = lazy(() =>
   import('@/components/views/WellnessView').then((m) => ({ default: m.WellnessView })),
@@ -60,6 +73,7 @@ function RouterOutlet({
 
   useEffect(() => {
     scrollToTop()
+    document.title = `${ROUTE_TITLES[route] ?? 'Sthir'} — Sthir`
   }, [route, scrollToTop])
 
   switch (route) {
@@ -124,16 +138,18 @@ export function App() {
 
   return (
     <AppShell activeRoute={parsed.route} onNavigate={navigate}>
-      <Suspense fallback={<ViewFallback />}>
-        <RouterOutlet
-          route={parsed.route}
-          notebookTab={notebookTab}
-          growthTab={growthTab}
-          onNavigate={navigate}
-          onNotebookTab={handleNotebookTab}
-          onGrowthTab={handleGrowthTab}
-        />
-      </Suspense>
+      <ErrorBoundary scope={parsed.route} key={parsed.route}>
+        <Suspense fallback={<ViewFallback />}>
+          <RouterOutlet
+            route={parsed.route}
+            notebookTab={notebookTab}
+            growthTab={growthTab}
+            onNavigate={navigate}
+            onNotebookTab={handleNotebookTab}
+            onGrowthTab={handleGrowthTab}
+          />
+        </Suspense>
+      </ErrorBoundary>
     </AppShell>
   )
 }

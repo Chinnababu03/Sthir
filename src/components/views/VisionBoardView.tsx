@@ -15,7 +15,7 @@ const gradients = [
   { name: 'Linen', from: '#e3d2bb', to: '#d9c7b8' },
 ]
 
-export function VisionBoardView() {
+export function VisionBoardView({ embedded = false }: { embedded?: boolean }) {
   const { state, actions } = useSanctuary()
   const rootRef = useRef<HTMLDivElement | null>(null)
   useRouteMotion(rootRef)
@@ -33,7 +33,7 @@ export function VisionBoardView() {
     if (imageUrl.trim()) {
       validatedUrl = sanitizeImageUrl(imageUrl)
       if (!validatedUrl) {
-        setUrlError('Only valid http:// or https:// image links are allowed.')
+        setUrlError('Only valid https:// image links are allowed.')
         return
       }
     }
@@ -54,10 +54,17 @@ export function VisionBoardView() {
   return (
     <div ref={rootRef}>
       <div data-motion="reveal">
-      <PageHeader
-        title="Vision Board"
-        subtitle="Quiet reminders of the life you are tending."
-      />
+      {embedded ? (
+        <div className="mb-4">
+          <h2 className="font-serif text-2xl text-brown-700">Vision Board</h2>
+          <p className="text-sm text-[var(--ink-muted)]">Quiet reminders of the life you are tending.</p>
+        </div>
+      ) : (
+        <PageHeader
+          title="Vision Board"
+          subtitle="Quiet reminders of the life you are tending."
+        />
+      )}
       </div>
 
       <div className="grid grid-cols-12 gap-5">

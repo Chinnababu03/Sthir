@@ -90,7 +90,7 @@ describe('themes, typography & surface validation', () => {
     expect(invalid?.settings.vantaEffect).toBe('fog')
     expect(invalid?.settings.smoothScroll).toBe(true)
     expect(invalid?.settings.sidebarCollapsed).toBe(false)
-    expect(invalid?.settings.clearOnSignOut).toBe(false)
+    expect(invalid?.settings.clearOnSignOut).toBe(true)
     expect(invalid?.settings.moodNote.length).toBe(180)
   })
 })

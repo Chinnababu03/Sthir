@@ -52,10 +52,10 @@ Sthir uses **Clerk** (`@clerk/react`) for authentication — completely isolated
 
 ## Security Boundaries
 
-- **Isolated Schema & RLS**: Zero privileges for `anon` on the `sanctuary` schema or tables; RLS enabled on every table with `TO authenticated`, `(select auth.uid()) = user_id` (or `id`), and explicit `USING` + `WITH CHECK` on `UPDATE`. Zero `SECURITY DEFINER` functions.
-- **XSS Prevention**: Zero `dangerouslySetInnerHTML`, `innerHTML`, `eval`, or `new Function`. Optional Vision Board image URLs are restricted to `http://` / `https://` both in client validation (`sanitizeImageUrl`) and as a Postgres `CHECK` constraint.
-- **Backup & Cloud Import Validation**: Both JSON file imports (capped at `1 MB` before reading) and pulled Supabase snapshots pass through `validateSanctuaryState` with explicit field allowlisting and numeric clamping.
-- **CSP**: Configured in both `index.html` and `public/_headers` (enforcing Clerk `*.clerk.accounts.dev` / `*.clerk.com` / `challenges.cloudflare.com`, `worker-src 'self' blob:`, Supabase `https://*.supabase.co wss://*.supabase.co`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, plus `X-Frame-Options: DENY` and `X-Content-Type-Options: nosniff`).
+- **Isolated Schema, RLS & Finora KPI Bridge**: Zero privileges for `anon`/`public` on the `sanctuary` schema or tables; RLS enabled on every table with `TO authenticated`, `(select auth.jwt()->>'sub') = user_id` (or `id`), `AS RESTRICTIVE` Clerk issuer (`iss`) policies, and explicit `USING` + `WITH CHECK` on `UPDATE`. Read-only cross-schema access to Finora's `public` schema runs exclusively through `sanctuary.get_finora_kpis(text)` (`SECURITY DEFINER`, `STABLE`, `SET search_path = ''`, strict `YYYY-MM` regex, revoked from `public`/`anon`, mapped strictly via `sanctuary.finora_links`).
+- **XSS Prevention**: Zero `dangerouslySetInnerHTML`, `innerHTML`, `eval`, or `new Function`. Optional Vision Board image URLs are restricted strictly to `https://` without embedded credentials (`sanitizeImageUrl`) with `referrerPolicy="no-referrer"`.
+- **Backup & Cloud Import Validation**: Both JSON file imports (capped at `1 MB` before reading, verified to match a Sthir backup structure via `isLikelySanctuaryBackup`) and pulled Supabase snapshots pass through `validateSanctuaryState` with explicit field allowlisting and numeric clamping. DB snapshots enforce a matching `1 MB` JSONB size `CHECK` constraint.
+- **Security Headers & CSP**: Configured in both `index.html` and `public/_headers` (enforcing HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, and `frame-ancestors 'none'`). Pin exact Clerk/Supabase hostnames before production launch.
 
 ## Available Scripts
 

@@ -27,7 +27,7 @@ export function ConsistencyWidget() {
   )
 
   return (
-    <Card className="col-span-12 lg:col-span-6">
+    <Card className="col-span-12 lg:col-span-5">
       <div className="flex items-start justify-between gap-2">
         <div>
           <CardTitle>Consistency</CardTitle>
@@ -47,7 +47,7 @@ export function ConsistencyWidget() {
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-7 gap-1.5" role="grid" aria-label="35-day consistency heatmap">
+      <div className="mt-5 grid grid-cols-7 gap-1.5" role="group" aria-label="35-day consistency heatmap">
         {data.map((v, i) => (
           <button
             key={i}

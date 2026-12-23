@@ -1,19 +1,14 @@
-import { Award, History, Pin, Plus, Trash2 } from 'lucide-react'
+import { Pin, Plus, Trash2 } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
 import { cn } from '@/lib/utils'
 import { useSanctuary } from '@/store/SanctuaryContext'
-import type { GrowthTab } from '@/types'
 import { PageHeader } from './PageHeader'
 
-interface RulesViewProps {
-  onSwitchTab?: (tab: GrowthTab) => void
-}
-
-export function RulesView({ onSwitchTab }: RulesViewProps) {
-  const { state, actions, meta } = useSanctuary()
+export function RulesView() {
+  const { state, actions } = useSanctuary()
   const rootRef = useRef<HTMLDivElement | null>(null)
   useRouteMotion(rootRef)
   const [title, setTitle] = useState('')
@@ -36,18 +31,6 @@ export function RulesView({ onSwitchTab }: RulesViewProps) {
       <PageHeader
         title="Rules & Principles"
         subtitle="Personal boundaries and gentle non-negotiables that protect your peace."
-        action={
-          onSwitchTab ? (
-            <div className="flex gap-2">
-              <Button variant="subtle" size="sm" onClick={() => onSwitchTab('forest')}>
-                <Award size={14} /> Forest (Lv {meta.levelInfo.level})
-              </Button>
-              <Button variant="subtle" size="sm" onClick={() => onSwitchTab('history')}>
-                <History size={14} /> Activity
-              </Button>
-            </div>
-          ) : undefined
-        }
       />
       </div>
 
@@ -61,7 +44,13 @@ export function RulesView({ onSwitchTab }: RulesViewProps) {
             </Card>
           ) : (
             sorted.map((rule) => (
-              <Card key={rule.id} className="group flex flex-col justify-between gap-3">
+              <Card
+                key={rule.id}
+                className={cn(
+                  'group flex flex-col justify-between gap-3',
+                  rule.pinned && 'border-l-2 border-l-[var(--accent-main)]',
+                )}
+              >
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <span className="inline-block rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--accent-deep)]">

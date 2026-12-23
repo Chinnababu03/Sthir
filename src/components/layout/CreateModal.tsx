@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
+import { MONEY_CATEGORIES } from '@/lib/validation'
 import { useSanctuary } from '@/store/SanctuaryContext'
 import type { HabitIcon, LifeCategory } from '@/types'
 
@@ -369,13 +370,21 @@ export function CreateModal({ open, onClose }: CreateModalProps) {
               </label>
               <label className="block text-xs font-medium text-brown-600">
                 Category
-                <input
-                  value={finCategory}
+                <select
+                  value={
+                    MONEY_CATEGORIES.includes(finCategory as (typeof MONEY_CATEGORIES)[number])
+                      ? finCategory
+                      : 'Other'
+                  }
                   onChange={(e) => setFinCategory(e.target.value)}
-                  placeholder="Travel"
-                  maxLength={40}
                   className={inputClass}
-                />
+                >
+                  {MONEY_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
               </label>
             </div>
           </>

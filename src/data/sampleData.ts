@@ -99,7 +99,7 @@ export function createEmptyState(): SanctuaryState {
       smoothScroll: true,
       sidebarCollapsed: false,
       soundEnabled: false,
-      clearOnSignOut: false,
+      clearOnSignOut: true,
       dailyIntention: 'Take a breath. Today is yours to shape, gently.',
       moodNote: '',
     },

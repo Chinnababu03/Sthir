@@ -16,7 +16,8 @@ import {
   Sparkles,
   Wind,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useDialogFocus } from '@/hooks/useDialogFocus'
 import { prefersReducedMotion } from '@/lib/motion'
 import { THEMES } from '@/lib/themes'
 import { cn } from '@/lib/utils'
@@ -53,6 +54,7 @@ export function CommandPalette({
   const [activeIdx, setActiveIdx] = useState(0)
   const panelRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const listboxId = useId()
 
   const commands = useMemo<CommandItem[]>(() => {
     const nav: CommandItem[] = [
@@ -125,16 +127,33 @@ export function CommandPalette({
   }, [commands, query])
 
   const clampedIdx = filtered.length > 0 ? Math.min(activeIdx, filtered.length - 1) : 0
+  const activeOptionId = filtered[clampedIdx] ? `${listboxId}-${filtered[clampedIdx].id}` : undefined
+
+  const handleClose = () => {
+    setQuery('')
+    setActiveIdx(0)
+    onClose()
+  }
+
+  useDialogFocus({
+    open,
+    containerRef: panelRef,
+    initialFocusRef: inputRef,
+    onClose: handleClose,
+  })
 
   useEffect(() => {
     if (!open) return
     pause()
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 20)
     return () => {
-      window.clearTimeout(timer)
       resume()
     }
   }, [open, pause, resume])
+
+  useEffect(() => {
+    if (!open || !activeOptionId) return
+    document.getElementById(activeOptionId)?.scrollIntoView({ block: 'nearest' })
+  }, [open, activeOptionId])
 
   useLayoutEffect(() => {
     if (!open || !panelRef.current || prefersReducedMotion()) return
@@ -156,12 +175,7 @@ export function CommandPalette({
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      setQuery('')
-      setActiveIdx(0)
-      onClose()
-    } else if (e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown') {
       e.preventDefault()
       setActiveIdx((i) => (filtered.length > 0 ? (i + 1) % filtered.length : 0))
     } else if (e.key === 'ArrowUp') {
@@ -183,22 +197,23 @@ export function CommandPalette({
       aria-label="Command palette"
     >
       <div
-        onClick={() => {
-          setQuery('')
-          setActiveIdx(0)
-          onClose()
-        }}
+        onClick={handleClose}
         className="absolute inset-0 bg-brown-700/25 backdrop-blur-[3px]"
       />
       <div
         ref={panelRef}
         onKeyDown={handleKeyDown}
-        className="glass-chrome relative z-10 w-full max-w-lg overflow-hidden rounded-3xl shadow-soft-lg"
+        className="glass-chrome relative z-10 w-full max-w-lg overflow-hidden rounded-3xl shadow-soft-lg focus-within:ring-2 focus-within:ring-[var(--accent-main)]"
       >
         <div className="flex items-center gap-3 border-b border-cream-300/60 px-4 py-3.5">
           <Search size={17} className="shrink-0 text-[var(--ink-muted)]" />
           <input
             ref={inputRef}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listboxId}
+            aria-activedescendant={activeOptionId}
+            aria-autocomplete="list"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -213,7 +228,13 @@ export function CommandPalette({
           </kbd>
         </div>
 
-        <div data-lenis-prevent className="max-h-80 overflow-y-auto p-2">
+        <div
+          id={listboxId}
+          role="listbox"
+          aria-label="Available commands"
+          data-lenis-prevent
+          className="max-h-80 overflow-y-auto p-2"
+        >
           {filtered.length === 0 ? (
             <p className="py-10 text-center text-xs text-[var(--ink-muted)]">
               No matching commands.
@@ -224,14 +245,17 @@ export function CommandPalette({
               const active = idx === clampedIdx
               const showHeader = idx === 0 || filtered[idx - 1]?.group !== item.group
               return (
-                <div key={item.id}>
+                <div key={item.id} role="presentation">
                   {showHeader ? (
-                    <p className="px-3 pb-1 pt-2 text-[10.5px] font-medium text-[var(--ink-muted)]">
+                    <p className="px-3 pb-1 pt-2 text-[10.5px] font-medium text-[var(--ink-muted)]" aria-hidden="true">
                       {item.group}
                     </p>
                   ) : null}
                   <button
+                    id={`${listboxId}-${item.id}`}
                     type="button"
+                    role="option"
+                    aria-selected={active}
                     onMouseEnter={() => setActiveIdx(idx)}
                     onClick={() => runAndClose(item)}
                     className={cn(

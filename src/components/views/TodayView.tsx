@@ -78,6 +78,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
 
   const [editingFocus, setEditingFocus] = useState(false)
   const [focusDraft, setFocusDraft] = useState('')
+  const [reflectionDraft, setReflectionDraft] = useState('')
   const [highlightedPillar, setHighlightedPillar] = useState<PillarStatus['id'] | null>(null)
 
   const week = getWeekRange(selectedDate)
@@ -925,6 +926,53 @@ export function TodayView({ onNavigate }: TodayViewProps) {
           </Card>
         </div>
       </div>
+
+      {/* Calm Evening Wind-Down / Reflection Bridge to Journal */}
+      <Card className="p-5 sm:px-7 sm:py-6" data-motion="reveal">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!reflectionDraft.trim()) return
+            actions.addJournalEntry({
+              title: `Evening check-in · ${formatShortDate(selectedDate)}`,
+              content: reflectionDraft.trim(),
+              mood: activeMood ?? 'okay',
+              gratitude: [],
+            })
+            setReflectionDraft('')
+          }}
+          className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4"
+        >
+          <div className="min-w-0 sm:w-56 sm:shrink-0">
+            <h2 className="font-serif text-lg font-medium text-brown-700">Evening wind-down</h2>
+            <p className="font-journal italic text-xs text-[var(--ink-muted)]">
+              One quiet line worth keeping.
+            </p>
+          </div>
+          <input
+            type="text"
+            value={reflectionDraft}
+            onChange={(e) => setReflectionDraft(e.target.value)}
+            placeholder="What felt steady or grateful today?"
+            aria-label="Evening reflection"
+            maxLength={320}
+            className="font-journal min-w-0 flex-1 rounded-2xl border border-cream-300/80 bg-cream-50/70 px-4 py-2.5 text-sm text-brown-700 placeholder:text-[var(--ink-muted)]"
+          />
+          <div className="flex shrink-0 items-center gap-2">
+            <Button type="submit" size="sm" disabled={!reflectionDraft.trim()}>
+              Save to Journal
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onNavigate('notebook')}
+            >
+              Open Notebook
+            </Button>
+          </div>
+        </form>
+      </Card>
 
       {/* Inline Add Modals */}
       <Modal

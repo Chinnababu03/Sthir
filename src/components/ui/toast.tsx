@@ -79,7 +79,7 @@ export function ToastViewport() {
         ref={toastListRef}
         aria-live="polite"
         aria-atomic="false"
-        className="pointer-events-none fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col gap-2 sm:right-6 lg:bottom-6"
+        className="pointer-events-none fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col gap-2 sm:right-6 lg:bottom-20"
       >
         {meta.toasts.map((toast) => (
           <div

@@ -330,7 +330,15 @@ export async function fetchFinoraKpis(targetMonth: string): Promise<FinoraFetchR
     target_month: targetMonth,
   })
   if (error) {
-    return { ok: false, error: error.message }
+    if (import.meta.env.DEV) {
+      console.warn('[Sthir Finora KPI]', error.code, error.message)
+    }
+    return {
+      ok: false,
+      error: import.meta.env.DEV
+        ? error.message
+        : 'Could not reach Finora KPIs right now. Please try again shortly.',
+    }
   }
 
   const parsed = validateFinoraKpiResponse(data)

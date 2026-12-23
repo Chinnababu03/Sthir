@@ -20,6 +20,7 @@ import {
 import { formatFullDate, formatINR, formatMonthYear } from '@/lib/format'
 import { prefersReducedMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
+import { CashflowPaceBar } from './CashflowPaceBar'
 
 const CAT_COLORS = [
   '#5c9164',
@@ -296,6 +297,11 @@ export function FinoraKpiBoard({
                   </span>
                 ) : null}
               </div>
+              <CashflowPaceBar
+                yearMonthKey={yearMonthKey}
+                income={cashflow.incomeEffective}
+                spent={cashflow.debitCardSpend > 0 ? cashflow.debitCardSpend : cashflow.billsPaid}
+              />
             </div>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:col-span-7">
               <div className="rounded-2xl border border-cream-300/70 bg-cream-50/60 p-3">
@@ -456,6 +462,19 @@ export function FinoraKpiBoard({
                 strokeDashoffset={gaugeOffset}
                 style={{ transition: 'stroke-dashoffset 650ms cubic-bezier(0.22, 1, 0.36, 1)' }}
               />
+              {/* Crisp 30% recommended utilization threshold tick */}
+              <line
+                x1="39.5"
+                y1="29.6"
+                x2="31.3"
+                y2="18.3"
+                stroke="var(--color-brown-600)"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                opacity="0.55"
+              >
+                <title>30% recommended threshold</title>
+              </line>
             </svg>
             <p className="font-metric -mt-9 text-2xl font-semibold text-brown-700">
               {cards.utilizationPct.toFixed(1)}%

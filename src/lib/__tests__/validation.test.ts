@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createEmptyState } from '@/data/sampleData'
 import {
   getUtf8ByteLength,
+  isLikelySanctuaryBackup,
   isNewerSchemaVersion,
   MAX_IMPORT_BYTES,
   sanitizeImageUrl,
@@ -10,9 +11,10 @@ import {
 } from '@/lib/validation'
 
 describe('validation & security guards', () => {
-  it('allows only https/http image URLs and rejects dangerous schemes', () => {
+  it('allows only https image URLs without credentials and rejects dangerous schemes', () => {
     expect(sanitizeImageUrl('https://example.com/photo.jpg')).toBe('https://example.com/photo.jpg')
-    expect(sanitizeImageUrl('http://example.com/photo.png')).toBe('http://example.com/photo.png')
+    expect(sanitizeImageUrl('http://example.com/photo.png')).toBeUndefined()
+    expect(sanitizeImageUrl('https://user:pass@example.com/photo.png')).toBeUndefined()
 
     expect(sanitizeImageUrl('javascript:alert(1)')).toBeUndefined()
     expect(sanitizeImageUrl('JAVASCRIPT:alert(1)')).toBeUndefined()
@@ -75,6 +77,12 @@ describe('validation & security guards', () => {
     // ₹ is 3 bytes in UTF-8
     expect(getUtf8ByteLength('₹')).toBe(3)
     expect(getUtf8ByteLength('abc')).toBe(3)
+  })
+
+  it('rejects unrelated JSON objects as backup imports', () => {
+    expect(isLikelySanctuaryBackup({})).toBe(false)
+    expect(isLikelySanctuaryBackup({ name: 'package.json', version: '1.0.0' })).toBe(false)
+    expect(isLikelySanctuaryBackup(createEmptyState())).toBe(true)
   })
 
   it('round-trips a clean empty state intact including INR savings target', () => {

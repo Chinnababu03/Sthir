@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -28,7 +29,19 @@ interface AuthContextValue {
 }
 
 const GUEST_STORAGE_KEY = 'sanctuary:guest_mode'
+const CLEAR_FLAG_PREFIX = 'sanctuary:clear_on_signout:'
 const clerkKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined
+
+function clearUserLocalCacheIfFlagged(prevUserId: string) {
+  try {
+    const flag = window.localStorage.getItem(`${CLEAR_FLAG_PREFIX}${prevUserId}`)
+    if (flag === '0') return
+    window.localStorage.removeItem(`sanctuary:state:v2:${prevUserId}`)
+    window.localStorage.removeItem(`${CLEAR_FLAG_PREFIX}${prevUserId}`)
+  } catch {
+    // Ignore storage restrictions
+  }
+}
 
 // oxlint-disable-next-line react/only-export-components
 export function isClerkConfigured(): boolean {
@@ -51,6 +64,17 @@ function ClerkAuthAdapter({ children }: { children: ReactNode }) {
   const { session } = useSession()
   const { signOut: clerkSignOut } = useClerk()
   const [guestMode, setGuestMode] = useState<boolean>(() => readInitialGuest())
+  const prevUserIdRef = useRef<string | null>(null)
+
+  // Clear local cache on ANY sign-out path (custom button, Clerk <UserButton />, or session expiry)
+  useEffect(() => {
+    const currentId = isSignedIn && user ? user.id : null
+    const prevId = prevUserIdRef.current
+    if (prevId && prevId !== currentId) {
+      clearUserLocalCacheIfFlagged(prevId)
+    }
+    prevUserIdRef.current = currentId
+  }, [isSignedIn, user])
 
   // Keep Supabase Third-Party Auth client wired with the active Clerk session JWT.
   useEffect(() => {
@@ -75,6 +99,8 @@ function ClerkAuthAdapter({ children }: { children: ReactNode }) {
   }, [isSignedIn, user])
 
   const signOut = useCallback(async () => {
+    const prevId = prevUserIdRef.current
+    if (prevId) clearUserLocalCacheIfFlagged(prevId)
     try {
       window.sessionStorage.removeItem(GUEST_STORAGE_KEY)
     } catch {

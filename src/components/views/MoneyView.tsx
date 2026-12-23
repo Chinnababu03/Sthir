@@ -24,6 +24,7 @@ import { useAuth } from '@/store/AuthContext'
 import { useSanctuary } from '@/store/SanctuaryContext'
 import type { MoneyCategory } from '@/types'
 import { FinoraKpiBoard } from './FinoraKpiBoard'
+import { CashflowPaceBar } from './CashflowPaceBar'
 
 const WeeklySpendingChart = lazy(() =>
   import('./WeeklySpendingChart').then((m) => ({ default: m.WeeklySpendingChart })),
@@ -455,6 +456,11 @@ export function MoneyView() {
                       </span>
                     ) : null}
                   </div>
+                  <CashflowPaceBar
+                    yearMonthKey={yearMonthKey}
+                    income={income}
+                    spent={monthOutflow}
+                  />
                 </>
               )
             ) : (

@@ -2,6 +2,7 @@ import gsap from 'gsap'
 import { X } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useLenisControl } from '@/components/layout/LenisProvider'
+import { useDialogFocus } from '@/hooks/useDialogFocus'
 import { prefersReducedMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
@@ -20,18 +21,15 @@ export function Modal({ open, onClose, title, subtitle, children, className }: M
   const panelRef = useRef<HTMLDivElement | null>(null)
   const { pause, resume } = useLenisControl()
 
+  useDialogFocus({ open, containerRef: panelRef, onClose })
+
   useEffect(() => {
     if (!open) return
     pause()
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
     return () => {
-      window.removeEventListener('keydown', onKeyDown)
       resume()
     }
-  }, [open, onClose, pause, resume])
+  }, [open, pause, resume])
 
   useLayoutEffect(() => {
     if (!open || prefersReducedMotion()) return

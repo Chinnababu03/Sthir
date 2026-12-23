@@ -172,10 +172,19 @@ export function calculateTodayProgress(state: SanctuaryState): number {
       ? clamp(state.workout.steps / Math.max(1, state.workout.stepTarget), 0, 1)
       : clamp(state.workout.completedSets / Math.max(1, state.workout.totalSets), 0, 1)
   const meditationRatio = state.meditation.completedToday ? 1 : 0
+  const todayKey = getLocalDateKey()
+  const activeCareSteps = [
+    ...state.skinHair.morningSteps,
+    ...state.skinHair.nightSteps,
+    ...state.skinHair.hairSteps,
+  ]
   const skincareRatio =
-    state.skincare.length > 0
-      ? state.skincare.filter((r) => r.done).length / state.skincare.length
-      : 0
+    activeCareSteps.length > 0
+      ? activeCareSteps.filter((s) => s.completedDates.includes(todayKey)).length /
+        activeCareSteps.length
+      : state.skincare.length > 0
+        ? state.skincare.filter((r) => r.done).length / state.skincare.length
+        : 0
 
   const weighted =
     habitRatio * 0.45 +

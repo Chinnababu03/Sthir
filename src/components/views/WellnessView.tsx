@@ -4,6 +4,7 @@ import { ConsistencyWidget } from '@/components/dashboard/ConsistencyWidget'
 import { MeditationWidget } from '@/components/dashboard/MeditationWidget'
 import { ReadingWidget } from '@/components/dashboard/ReadingWidget'
 import { SleepWidget } from '@/components/dashboard/SleepWidget'
+import { WeeklyRhythmWidget } from '@/components/dashboard/WeeklyRhythmWidget'
 import { WorkoutWidget } from '@/components/dashboard/WorkoutWidget'
 import { Card, CardSubtitle, CardTitle } from '@/components/ui/card'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
@@ -50,6 +51,7 @@ export function WellnessView() {
         <MeditationWidget />
         <ReadingWidget />
         <ConsistencyWidget />
+        <WeeklyRhythmWidget />
         <Suspense fallback={<LifeBalanceFallback />}>
           <LifeBalanceWidget />
         </Suspense>

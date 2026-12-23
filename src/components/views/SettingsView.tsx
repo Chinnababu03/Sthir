@@ -11,15 +11,7 @@ import { VANTA_EFFECTS } from '@/lib/vantaThemes'
 import { MAX_IMPORT_BYTES } from '@/lib/validation'
 import { useAuth } from '@/store/AuthContext'
 import { useSanctuary } from '@/store/SanctuaryContext'
-import type { SkyMode } from '@/types'
 import { PageHeader } from './PageHeader'
-
-const skies: { id: SkyMode; label: string }[] = [
-  { id: 'auto', label: 'Auto (time & theme)' },
-  { id: 'sunrise', label: 'Sunrise' },
-  { id: 'midday', label: 'Midday' },
-  { id: 'dusk', label: 'Dusk' },
-]
 
 export function SettingsView() {
   const { state, actions } = useSanctuary()
@@ -264,48 +256,40 @@ export function SettingsView() {
           <div>
             <p className="text-xs font-medium text-brown-600">Typography studio (per area)</p>
             <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {FONT_STYLES.map((font) => (
-                <button
-                  key={font.id}
-                  type="button"
-                  aria-pressed={state.settings.fontStyle === font.id}
-                  onClick={() => actions.updateSettings({ fontStyle: font.id })}
-                  className={`rounded-2xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
-                    state.settings.fontStyle === font.id
-                      ? 'border-[var(--accent-main)] bg-[var(--accent-soft)] text-[var(--accent-deep)]'
-                      : 'border-cream-300 bg-cream-50/70 text-brown-600'
-                  }`}
-                >
-                  <p className="text-sm font-medium">{font.label}</p>
-                  <p className="mt-0.5 text-[11px] opacity-80">{font.display} · {font.journal}</p>
-                  <p className="text-[10px] opacity-70">{font.ui} · {font.metric}</p>
-                </button>
-              ))}
+              {FONT_STYLES.map((font) => {
+                const specimenFont =
+                  font.id === 'atelier'
+                    ? "'Cormorant Garamond', Georgia, serif"
+                    : font.id === 'clean'
+                      ? "'Outfit', 'Plus Jakarta Sans', sans-serif"
+                      : "'Fraunces', Georgia, serif"
+                return (
+                  <button
+                    key={font.id}
+                    type="button"
+                    aria-pressed={state.settings.fontStyle === font.id}
+                    onClick={() => actions.updateSettings({ fontStyle: font.id })}
+                    className={`rounded-2xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
+                      state.settings.fontStyle === font.id
+                        ? 'border-[var(--accent-main)] bg-[var(--accent-soft)] text-[var(--accent-deep)]'
+                        : 'border-cream-300 bg-cream-50/70 text-brown-600'
+                    }`}
+                  >
+                    <p
+                      className="text-xl font-medium leading-tight text-brown-700"
+                      style={{ fontFamily: specimenFont }}
+                    >
+                      Quietly.
+                    </p>
+                    <p className="mt-1 text-xs font-medium">{font.label}</p>
+                    <p className="text-[10.5px] opacity-80">{font.display} · {font.journal}</p>
+                  </button>
+                )
+              })}
             </div>
             <p className="mt-2 text-[11px] text-[var(--ink-muted)]">
               Headings use Display serif, buttons use <span className="font-medium">Plus Jakarta Sans</span>, journal &amp; notes use <span className="font-journal italic">Newsreader</span>, and ₹ / XP / timers use <span className="font-metric font-semibold">Outfit</span>.
             </p>
-          </div>
-
-          <div>
-            <p className="text-xs font-medium text-brown-600">Hero sky scene</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {skies.map((sky) => (
-                <button
-                  key={sky.id}
-                  type="button"
-                  aria-pressed={state.settings.skyMode === sky.id}
-                  onClick={() => actions.updateSettings({ skyMode: sky.id })}
-                  className={`rounded-2xl border px-3.5 py-2 text-xs font-medium cursor-pointer ${
-                    state.settings.skyMode === sky.id
-                      ? 'border-[var(--accent-main)] bg-[var(--accent-soft)] text-[var(--accent-deep)]'
-                      : 'border-cream-300 bg-cream-50 text-brown-600'
-                  }`}
-                >
-                  {sky.label}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div>

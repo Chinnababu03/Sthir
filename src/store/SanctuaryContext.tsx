@@ -25,6 +25,7 @@ import { createLocalStorageAdapter, STORAGE_KEY } from '@/lib/storage'
 import { getThemeDefinition } from '@/lib/themes'
 import {
   getUtf8ByteLength,
+  isLikelySanctuaryBackup,
   isNewerSchemaVersion,
   MAX_IMPORT_BYTES,
   sanitizeImageUrl,
@@ -304,15 +305,29 @@ export function SanctuaryProvider({
     }
   }, [])
 
-  // Persist state to user-scoped localStorage and warn if quota fails
+  // Mirror clearOnSignOut flag so AuthContext cleans localStorage even on Clerk <UserButton /> sign-out
   useEffect(() => {
-    const ok = storage.set(state)
-    if (!ok && !quotaWarnedRef.current) {
-      quotaWarnedRef.current = true
-      queueMicrotask(() =>
-        notify('Storage almost full', 'Export a backup from Settings to keep your data safe.', 'peach'),
+    if (!userId) return
+    try {
+      window.localStorage.setItem(
+        `sanctuary:clear_on_signout:${userId}`,
+        state.settings.clearOnSignOut ? '1' : '0',
       )
+    } catch {
+      // Ignore storage restrictions
     }
+  }, [userId, state.settings.clearOnSignOut])
+
+  // Debounced persist to user-scoped localStorage (prevents sync JSON.stringify per keystroke)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const ok = storage.set(state)
+      if (!ok && !quotaWarnedRef.current) {
+        quotaWarnedRef.current = true
+        notify('Storage almost full', 'Export a backup from Settings to keep your data safe.', 'peach')
+      }
+    }, 250)
+    return () => window.clearTimeout(timer)
   }, [notify, state, storage])
 
   // Auto-pull cloud snapshot once on sign-in (guards against downgrading newer schemas & clobbering edits)
@@ -362,6 +377,16 @@ export function SanctuaryProvider({
     root.setAttribute('data-sky', palette)
     const metaTheme = document.querySelector('meta[name="theme-color"]')
     if (metaTheme) metaTheme.setAttribute('content', themeDef.metaThemeColor)
+
+    // Lazy-load Cormorant Garamond only when Atelier font pairing is active
+    if (state.settings.fontStyle === 'atelier' && !document.getElementById('sthir-font-atelier')) {
+      const link = document.createElement('link')
+      link.id = 'sthir-font-atelier'
+      link.rel = 'stylesheet'
+      link.href =
+        'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&display=swap'
+      document.head.appendChild(link)
+    }
   }, [
     state.settings.accent,
     state.settings.fontStyle,
@@ -1354,8 +1379,11 @@ export function SanctuaryProvider({
           if (isNewerSchemaVersion(parsed)) {
             return {
               ok: false,
-              error: 'This backup was created by a newer version of Sanctuary. Refresh first.',
+              error: 'This backup was created by a newer version of Sthir. Refresh first.',
             }
+          }
+          if (!isLikelySanctuaryBackup(parsed)) {
+            return { ok: false, error: 'This file does not look like a valid Sthir backup.' }
           }
           const validated = validateSanctuaryState(parsed, createEmptyState())
           if (!validated) {
