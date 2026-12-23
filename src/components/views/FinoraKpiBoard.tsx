@@ -26,7 +26,8 @@ import { cn } from '@/lib/utils'
 import { sanitizeImageUrl } from '@/lib/validation'
 import { CashflowPaceBar } from './CashflowPaceBar'
 
-const SAFE_FINORA_URL = sanitizeImageUrl(import.meta.env.VITE_FINORA_URL)
+const DEFAULT_FINORA_URL = 'https://finora-tech-in.vercel.app/'
+const SAFE_FINORA_URL = sanitizeImageUrl(import.meta.env.VITE_FINORA_URL || DEFAULT_FINORA_URL)
 
 const CAT_COLORS = [
   '#5c9164',
