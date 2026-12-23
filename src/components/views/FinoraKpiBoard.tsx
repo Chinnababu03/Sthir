@@ -303,7 +303,7 @@ export function FinoraKpiBoard({
         </span>
         <button
           type="button"
-          onClick={() => void load()}
+          onClick={() => void load(true)}
           aria-label="Refresh Finora KPIs"
           title="Refresh"
           className="glass-chrome flex h-8 w-8 items-center justify-center rounded-full text-brown-600 transition-colors hover:bg-cream-50 hover:text-brown-700 cursor-pointer"
