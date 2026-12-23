@@ -27,7 +27,7 @@ import {
   getWeekRange,
   parseIsoDateSafe,
 } from '@/lib/format'
-import { calculateDayPillars, getLocalDateKey } from '@/lib/gamification'
+import { calculateDayPillars, getLocalDateKey, type PillarStatus } from '@/lib/gamification'
 import { cn } from '@/lib/utils'
 import { useSanctuary } from '@/store/SanctuaryContext'
 import type { EnergyLevel, MoodOption, RouteId } from '@/types'
@@ -77,6 +77,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
 
   const [editingFocus, setEditingFocus] = useState(false)
   const [focusDraft, setFocusDraft] = useState('')
+  const [highlightedPillar, setHighlightedPillar] = useState<PillarStatus['id'] | null>(null)
 
   const week = getWeekRange(selectedDate)
   const daySummary = calculateDayPillars(state, selectedDate)
@@ -264,12 +265,16 @@ export function TodayView({ onNavigate }: TodayViewProps) {
         <Card className="p-6 sm:p-8 lg:px-10 lg:py-8">
         <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
           <div className="min-w-0 flex-1">
-            <h1 className="font-serif text-3xl font-medium tracking-tight text-brown-700 sm:text-4xl lg:text-[42px] lg:leading-tight">
+            <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+              {dayName} · {formatFullDate(selectedDate)}
+              {isToday ? ' · Today' : ''}
+            </p>
+            <h1 className="font-serif text-3xl font-medium tracking-tight text-brown-700 sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
               {headline}
             </h1>
 
             {editingFocus ? (
-              <form onSubmit={handleSaveFocus} className="mt-2.5 flex max-w-md items-center gap-2">
+              <form onSubmit={handleSaveFocus} className="mt-3 flex max-w-md items-center gap-2">
                 <input
                   autoFocus
                   value={focusDraft}
@@ -289,21 +294,30 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                   setFocusDraft(state.dayFocus[selectedDate] ?? '')
                   setEditingFocus(true)
                 }}
-                className="font-journal mt-2 block text-left text-[15px] text-[var(--ink-muted)] hover:text-brown-700 cursor-pointer"
+                aria-label="Edit focus note"
+                className="font-journal group mt-2.5 inline-flex max-w-md items-center gap-1.5 text-left text-[15px] text-[var(--ink-muted)] transition-colors hover:text-brown-700 cursor-pointer"
               >
-                {formatShortDate(selectedDate)}
-                {focusText ? ` · ${focusText}` : ' · Tap to add a focus note'}
+                <span className={focusText ? 'italic' : ''}>
+                  {focusText || 'Tap to set today’s gentle focus'}
+                </span>
+                <Pencil
+                  size={12}
+                  className="shrink-0 opacity-50 transition-opacity group-hover:opacity-100"
+                />
               </button>
             )}
           </div>
 
           {/* Center Cairn Illustration */}
           <div className="mx-auto md:mx-0">
-            <CairnIllustration pillars={daySummary.pillars} />
+            <CairnIllustration
+              pillars={daySummary.pillars}
+              highlightedPillar={highlightedPillar}
+            />
           </div>
 
-          {/* Right Completion % & 4-pillar dot legend */}
-          <div className="flex w-full items-center justify-between gap-6 md:w-auto md:flex-col md:items-start md:gap-2">
+          {/* Right Completion % & 4-pillar interactive dot legend */}
+          <div className="flex w-full items-center justify-between gap-6 md:w-auto md:flex-col md:items-start md:gap-2.5">
             <div>
               <p
                 ref={percentRef}
@@ -315,19 +329,37 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                 {daySummary.done} of {daySummary.total} done
               </p>
             </div>
-            <ul className="space-y-1 text-xs text-brown-600">
-              {daySummary.pillars.map((pillar) => (
-                <li key={pillar.id} className="flex items-center gap-2">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: pillar.color }}
-                  />
-                  <span>{pillar.label}</span>
-                  <span className="font-metric text-[11px] text-[var(--ink-muted)]">
-                    {pillar.done}/{pillar.total}
-                  </span>
-                </li>
-              ))}
+            <ul className="space-y-0.5 text-xs text-brown-600">
+              {daySummary.pillars.map((pillar) => {
+                const isActive = highlightedPillar === pillar.id
+                return (
+                  <li key={pillar.id}>
+                    <button
+                      type="button"
+                      onMouseEnter={() => setHighlightedPillar(pillar.id)}
+                      onMouseLeave={() => setHighlightedPillar(null)}
+                      onFocus={() => setHighlightedPillar(pillar.id)}
+                      onBlur={() => setHighlightedPillar(null)}
+                      className={cn(
+                        'flex w-full items-center gap-2 rounded-lg px-1.5 py-0.5 -mx-1.5 transition-colors cursor-default',
+                        isActive ? 'bg-cream-200/70 text-brown-700' : 'hover:text-brown-700',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'h-2 w-2 rounded-full transition-transform',
+                          isActive && 'scale-125',
+                        )}
+                        style={{ backgroundColor: pillar.color }}
+                      />
+                      <span>{pillar.label}</span>
+                      <span className="font-metric ml-auto text-[11px] text-[var(--ink-muted)]">
+                        {pillar.done}/{pillar.total}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           </div>
         </div>
@@ -378,6 +410,8 @@ export function TodayView({ onNavigate }: TodayViewProps) {
             const selected = dateKey === selectedDate
             const summary = calculateDayPillars(state, dateKey)
             const dayNum = parseIsoDateSafe(dateKey)?.getDate() ?? ''
+            const hasSchedule = state.scheduleItems.some((s) => s.date === dateKey)
+            const hasEvent = state.calendarEvents.some((ev) => ev.date === dateKey)
             return (
               <button
                 key={dateKey}
@@ -412,6 +446,24 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                   />
                   <span className="font-metric absolute text-xs font-semibold">{dayNum}</span>
                 </div>
+                <span className="flex h-1.5 items-center gap-1" aria-hidden="true">
+                  {hasSchedule ? (
+                    <span
+                      className={cn(
+                        'h-1 w-1 rounded-full',
+                        selected ? 'bg-current opacity-85' : 'bg-[var(--accent-main)]',
+                      )}
+                    />
+                  ) : null}
+                  {hasEvent ? (
+                    <span
+                      className={cn(
+                        'h-1 w-1 rounded-full',
+                        selected ? 'bg-current opacity-85' : 'bg-amber-500',
+                      )}
+                    />
+                  ) : null}
+                </span>
               </button>
             )
           })}

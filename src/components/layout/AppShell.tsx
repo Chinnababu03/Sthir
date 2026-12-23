@@ -1,5 +1,5 @@
 import { UserButton } from '@clerk/react'
-import { Menu, Settings, X } from 'lucide-react'
+import { Menu, Search, Settings, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
 import { ToastViewport } from '@/components/ui/toast'
@@ -8,9 +8,11 @@ import { routeHref } from '@/lib/router'
 import { useAuth } from '@/store/AuthContext'
 import { useSanctuary } from '@/store/SanctuaryContext'
 import type { RouteId } from '@/types'
+import { CommandPalette } from './CommandPalette'
 import { CreateModal } from './CreateModal'
 import { LenisProvider, useLenisControl } from './LenisProvider'
 import { MobileNav } from './MobileNav'
+import { ScrollProgressBar } from './ScrollProgressBar'
 import { Sidebar } from './Sidebar'
 import { VantaBackdrop } from './VantaBackdrop'
 
@@ -26,8 +28,20 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
   const { pause, resume } = useLenisControl()
   const [createOpen, setCreateOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
 
   const todayPillars = calculateDayPillars(state, getLocalDateKey()).pillars
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPaletteOpen((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   useEffect(() => {
     if (!drawerOpen) return
@@ -49,6 +63,8 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
         effect={state.settings.vantaEffect}
         surfaceStyle={state.settings.surfaceStyle}
       />
+      <div className="frost-grain" aria-hidden="true" />
+      <ScrollProgressBar />
 
       <a
         href="#main-content"
@@ -58,11 +74,12 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
       </a>
 
       <div className="flex min-h-screen">
-        {/* Persistent frosted desktop Sidebar (all 16 Daily + Classic routes) */}
+        {/* Persistent frosted desktop Sidebar */}
         <Sidebar
           activeRoute={activeRoute}
           onNavigate={onNavigate}
           onOpenCreate={() => setCreateOpen(true)}
+          onOpenSearch={() => setPaletteOpen(true)}
           collapsed={state.settings.sidebarCollapsed}
           onToggleCollapse={() =>
             actions.updateSettings({ sidebarCollapsed: !state.settings.sidebarCollapsed })
@@ -98,6 +115,15 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
               </div>
 
               <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPaletteOpen(true)}
+                  aria-label="Search commands"
+                  title="Search (Ctrl+K)"
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-brown-600 hover:bg-cream-200/70 cursor-pointer"
+                >
+                  <Search size={17} />
+                </button>
                 <a
                   href={routeHref('settings')}
                   onClick={(e) => {
@@ -146,6 +172,10 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
               activeRoute={activeRoute}
               onNavigate={onNavigate}
               onOpenCreate={() => setCreateOpen(true)}
+              onOpenSearch={() => {
+                setDrawerOpen(false)
+                setPaletteOpen(true)
+              }}
               isDrawer
               onAfterNavigate={() => setDrawerOpen(false)}
             />
@@ -165,6 +195,12 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
         activeRoute={activeRoute}
         onNavigate={onNavigate}
         onOpenDrawer={() => setDrawerOpen(true)}
+      />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={onNavigate}
+        onOpenCreate={() => setCreateOpen(true)}
       />
       <CreateModal open={createOpen} onClose={() => setCreateOpen(false)} />
       <ToastViewport />

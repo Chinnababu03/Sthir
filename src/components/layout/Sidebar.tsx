@@ -11,6 +11,7 @@ import {
   LogOut,
   NotebookText,
   Plus,
+  Search,
   Settings,
   ShoppingBasket,
   Sparkles,
@@ -45,6 +46,7 @@ interface SidebarProps {
   activeRoute: RouteId
   onNavigate: (route: RouteId) => void
   onOpenCreate: () => void
+  onOpenSearch?: () => void
   collapsed?: boolean
   onToggleCollapse?: () => void
   onAfterNavigate?: () => void
@@ -55,6 +57,7 @@ export function Sidebar({
   activeRoute,
   onNavigate,
   onOpenCreate,
+  onOpenSearch,
   collapsed = false,
   onToggleCollapse,
   onAfterNavigate,
@@ -127,23 +130,48 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* Quick Create */}
-      <button
-        type="button"
-        onClick={() => {
-          onOpenCreate()
-          onAfterNavigate?.()
-        }}
-        title={isCompact ? 'Create entry' : undefined}
-        aria-label="Create entry"
-        className={cn(
-          'flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent-main)] text-sm font-medium text-cream-50 shadow-soft transition-colors hover:bg-[var(--accent-deep)] cursor-pointer',
-          isCompact ? 'mx-auto h-10 w-10 p-0' : 'px-4 py-2.5',
-        )}
-      >
-        <Plus size={16} />
-        {!isCompact ? <span>Create</span> : null}
-      </button>
+      {/* Quick Create & Command Search */}
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => {
+            onOpenCreate()
+            onAfterNavigate?.()
+          }}
+          title={isCompact ? 'Create entry' : undefined}
+          aria-label="Create entry"
+          className={cn(
+            'flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-main)] text-sm font-medium text-cream-50 shadow-soft transition-colors hover:bg-[var(--accent-deep)] cursor-pointer',
+            isCompact ? 'mx-auto h-10 w-10 p-0' : 'px-4 py-2.5',
+          )}
+        >
+          <Plus size={16} />
+          {!isCompact ? <span>Create</span> : null}
+        </button>
+
+        {onOpenSearch ? (
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            title={isCompact ? 'Search (Ctrl+K)' : undefined}
+            aria-label="Open command palette"
+            className={cn(
+              'flex w-full items-center rounded-2xl border border-cream-300/70 bg-cream-50/55 text-xs text-[var(--ink-muted)] transition-colors hover:bg-cream-50/85 hover:text-brown-700 cursor-pointer',
+              isCompact ? 'mx-auto h-9 w-9 justify-center p-0' : 'justify-between gap-2 px-3 py-2',
+            )}
+          >
+            <span className="flex items-center gap-2">
+              <Search size={14} className="shrink-0" />
+              {!isCompact ? <span>Search…</span> : null}
+            </span>
+            {!isCompact ? (
+              <kbd className="rounded-md border border-cream-300/80 bg-cream-100/80 px-1.5 py-0.5 font-sans text-[10px] font-medium text-[var(--ink-muted)]">
+                ⌘K
+              </kbd>
+            ) : null}
+          </button>
+        ) : null}
+      </div>
 
       {/* Clean 8-route zero-duplicate navigation */}
       <nav

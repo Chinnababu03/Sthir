@@ -1,3 +1,4 @@
+import gsap from 'gsap'
 import {
   CreditCard,
   Landmark,
@@ -17,6 +18,7 @@ import {
   type FinoraKpiPayload,
 } from '@/lib/finoraKpis'
 import { formatFullDate, formatINR, formatMonthYear } from '@/lib/format'
+import { prefersReducedMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 const CAT_COLORS = [
@@ -48,6 +50,36 @@ export function FinoraKpiBoard({
   const [error, setError] = useState('')
   const [payload, setPayload] = useState<FinoraKpiPayload | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
+  const leftHeroRef = useRef<HTMLParagraphElement | null>(null)
+  const prevLeftRef = useRef(0)
+
+  const leftThisMonthTarget = payload?.linked ? payload.cashflow.leftThisMonth : null
+
+  useEffect(() => {
+    const el = leftHeroRef.current
+    if (!el || leftThisMonthTarget === null) return
+    if (prefersReducedMotion()) {
+      el.textContent = formatINR(leftThisMonthTarget)
+      prevLeftRef.current = leftThisMonthTarget
+      return
+    }
+    const counter = { val: prevLeftRef.current }
+    const tween = gsap.to(counter, {
+      val: leftThisMonthTarget,
+      duration: 0.65,
+      ease: 'power2.out',
+      onUpdate: () => {
+        el.textContent = formatINR(counter.val)
+      },
+      onComplete: () => {
+        el.textContent = formatINR(leftThisMonthTarget)
+        prevLeftRef.current = leftThisMonthTarget
+      },
+    })
+    return () => {
+      tween.kill()
+    }
+  }, [leftThisMonthTarget])
 
   const load = useCallback(async () => {
     if (!signedIn) {
@@ -141,7 +173,7 @@ export function FinoraKpiBoard({
     )
   }
 
-      if (!payload || !payload.linked) {
+  if (!payload || !payload.linked) {
     return (
       <Card className="p-6 sm:p-8 space-y-4">
         <div className="flex items-start gap-3">
@@ -194,12 +226,19 @@ export function FinoraKpiBoard({
     categories.reduce((sum, c) => sum + c.spent, 0),
     1,
   )
-  const cardTone =
+  const cardStrokeColor =
     cards.utilizationPct >= 50
-      ? 'bg-rose-500'
+      ? '#cf566a'
       : cards.utilizationPct >= 30
-        ? 'bg-amber-500'
-        : 'bg-[var(--accent-main)]'
+        ? '#d9a441'
+        : 'var(--accent-main)'
+  const clampedCardPct = Math.min(100, Math.max(0, cards.utilizationPct))
+  const gaugeRadius = 52
+  const gaugeArcLength = Math.PI * gaugeRadius
+  const gaugeOffset = gaugeArcLength * (1 - clampedCardPct / 100)
+  const netWorthTotal = Math.max(0, netWorth.totalAssets) + Math.max(0, netWorth.totalLiabilities)
+  const assetsSharePct =
+    netWorthTotal > 0 ? Math.round((Math.max(0, netWorth.totalAssets) / netWorthTotal) * 100) : 0
 
   return (
     <div ref={rootRef} className="space-y-4 sm:space-y-5">
@@ -227,6 +266,7 @@ export function FinoraKpiBoard({
             <div className="lg:col-span-5">
               <p className="text-xs font-medium text-[var(--ink-muted)]">Left this month</p>
               <p
+                ref={leftHeroRef}
                 className={cn(
                   'font-metric mt-1 text-4xl font-semibold sm:text-5xl',
                   cashflow.leftThisMonth < 0 ? 'text-rose-700 dark:text-rose-300' : 'text-brown-700',
@@ -303,10 +343,26 @@ export function FinoraKpiBoard({
             <div>
               Assets <span className="font-metric block font-medium text-brown-700">{formatINR(netWorth.totalAssets)}</span>
             </div>
-            <div>
+            <div className="text-right">
               Liabilities <span className="font-metric block font-medium text-brown-700">{formatINR(netWorth.totalLiabilities)}</span>
             </div>
           </div>
+          {netWorthTotal > 0 ? (
+            <div
+              className="flex h-2 w-full overflow-hidden rounded-full bg-cream-200/80"
+              role="img"
+              aria-label={`Assets ${assetsSharePct}% vs Liabilities ${100 - assetsSharePct}%`}
+            >
+              <div
+                className="h-full bg-[var(--accent-main)] transition-[width] duration-500 ease-out"
+                style={{ width: `${assetsSharePct}%` }}
+              />
+              <div
+                className="h-full bg-rose-400/85 transition-[width] duration-500 ease-out"
+                style={{ width: `${100 - assetsSharePct}%` }}
+              />
+            </div>
+          ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)]">
             <span>
               Liquid cash: <span className="font-metric font-medium">{formatINR(netWorth.liquidAssets)}</span>
@@ -374,24 +430,47 @@ export function FinoraKpiBoard({
         </Card>
 
         {/* 5. Credit Card Utilization */}
-        <Card className="space-y-3 p-5">
+        <Card className="space-y-2.5 p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-serif text-lg font-medium text-brown-700">Card utilization</h2>
             <CreditCard size={16} className="text-[var(--accent-main)]" />
           </div>
-          <p className="font-metric text-3xl font-semibold text-brown-700">
-            {cards.utilizationPct.toFixed(1)}%
-          </p>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-cream-200">
-            <div
-              className={cn('h-full rounded-full transition-[width] duration-500 ease-out', cardTone)}
-              style={{ width: `${Math.min(100, cards.utilizationPct)}%` }}
-            />
+          <div className="relative mx-auto flex w-full max-w-[168px] flex-col items-center pt-1">
+            <svg
+              viewBox="0 0 132 76"
+              className="w-full overflow-visible"
+              role="img"
+              aria-label={`Credit card utilization ${cards.utilizationPct.toFixed(1)}%`}
+            >
+              <path
+                d="M 14 66 A 52 52 0 0 1 118 66"
+                fill="none"
+                stroke="rgba(120, 124, 134, 0.22)"
+                strokeWidth="10"
+                strokeLinecap="round"
+              />
+              <path
+                d="M 14 66 A 52 52 0 0 1 118 66"
+                fill="none"
+                stroke={cardStrokeColor}
+                strokeWidth="10"
+                strokeLinecap="round"
+                strokeDasharray={gaugeArcLength}
+                strokeDashoffset={gaugeOffset}
+                style={{ transition: 'stroke-dashoffset 650ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+              />
+            </svg>
+            <p className="font-metric -mt-9 text-2xl font-semibold text-brown-700">
+              {cards.utilizationPct.toFixed(1)}%
+            </p>
+            <span className="mt-1 text-[10px] font-medium text-[var(--ink-muted)]">
+              {clampedCardPct >= 50 ? 'High usage' : clampedCardPct >= 30 ? 'Watch ratio' : 'Healthy ratio'}
+            </span>
           </div>
-          <p className="font-metric text-[11px] text-[var(--ink-muted)]">
-            {formatINR(cards.totalOutstanding)} / {formatINR(cards.totalLimit)} limit · {cards.cardCount} credit cards
+          <p className="font-metric text-center text-[11px] text-[var(--ink-muted)]">
+            {formatINR(cards.totalOutstanding)} / {formatINR(cards.totalLimit)} · {cards.cardCount} credit cards
           </p>
-          <p className="font-metric text-[10.5px] text-[var(--ink-muted)]/85">
+          <p className="font-metric text-center text-[10.5px] text-[var(--ink-muted)]/85">
             Live spend: {formatINR(cards.monthSpend)} · Est. bill snapshot: {formatINR(cards.estimateOutstanding)}
           </p>
         </Card>

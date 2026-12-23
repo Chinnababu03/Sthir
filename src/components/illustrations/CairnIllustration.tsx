@@ -3,6 +3,7 @@ import type { PillarStatus } from '@/lib/gamification'
 interface CairnIllustrationProps {
   pillars: PillarStatus[]
   size?: 'sm' | 'lg'
+  highlightedPillar?: PillarStatus['id'] | null
 }
 
 /**
@@ -13,12 +14,27 @@ interface CairnIllustrationProps {
  *   Bottom -> Habits       (botanical sage)
  * Marks `data-cairn="hero"` on `size="lg"` so GSAP hero choreography never touches `size="sm"` logos.
  */
-export function CairnIllustration({ pillars, size = 'lg' }: CairnIllustrationProps) {
+export function CairnIllustration({
+  pillars,
+  size = 'lg',
+  highlightedPillar = null,
+}: CairnIllustrationProps) {
   const ratio = (id: PillarStatus['id']) => pillars.find((p) => p.id === id)?.ratio ?? 0
   const sched = ratio('schedule')
   const skin = ratio('skinHair')
   const trk = ratio('trackers')
   const hab = ratio('habits')
+
+  const stoneStyle = (id: PillarStatus['id'], baseOpacity: number) => {
+    const isFocused = highlightedPillar === id
+    const isDimmed = highlightedPillar !== null && !isFocused
+    return {
+      opacity: isFocused ? 1 : isDimmed ? Math.max(0.28, baseOpacity * 0.48) : baseOpacity,
+      transform: isFocused ? 'scale(1.045)' : 'scale(1)',
+      transformOrigin: '110px 100px',
+      transition: 'opacity 260ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+    }
+  }
 
   const cls = size === 'sm' ? 'h-8 w-8 shrink-0' : 'h-40 w-44 sm:h-44 sm:w-52 shrink-0'
   const idPrefix = size === 'sm' ? 'cairn-sm' : 'cairn-lg'
@@ -63,7 +79,7 @@ export function CairnIllustration({ pillars, size = 'lg' }: CairnIllustrationPro
       {/* Stone 4 (Bottom): Habits */}
       <g
         data-cairn-stone
-        style={{ opacity: 0.48 + hab * 0.52, transition: 'opacity 450ms ease' }}
+        style={stoneStyle('habits', 0.48 + hab * 0.52)}
         filter={`url(#${idPrefix}-shadow)`}
       >
         <path
@@ -76,7 +92,7 @@ export function CairnIllustration({ pillars, size = 'lg' }: CairnIllustrationPro
       {/* Stone 3: Trackers */}
       <g
         data-cairn-stone
-        style={{ opacity: 0.48 + trk * 0.52, transition: 'opacity 450ms ease' }}
+        style={stoneStyle('trackers', 0.48 + trk * 0.52)}
         filter={`url(#${idPrefix}-shadow)`}
       >
         <path
@@ -89,7 +105,7 @@ export function CairnIllustration({ pillars, size = 'lg' }: CairnIllustrationPro
       {/* Stone 2: Skin & hair */}
       <g
         data-cairn-stone
-        style={{ opacity: 0.48 + skin * 0.52, transition: 'opacity 450ms ease' }}
+        style={stoneStyle('skinHair', 0.48 + skin * 0.52)}
         filter={`url(#${idPrefix}-shadow)`}
       >
         <path
@@ -102,7 +118,7 @@ export function CairnIllustration({ pillars, size = 'lg' }: CairnIllustrationPro
       {/* Stone 1 (Top): Schedule */}
       <g
         data-cairn-stone
-        style={{ opacity: 0.56 + sched * 0.44, transition: 'opacity 450ms ease' }}
+        style={stoneStyle('schedule', 0.56 + sched * 0.44)}
         filter={`url(#${idPrefix}-shadow)`}
       >
         <path

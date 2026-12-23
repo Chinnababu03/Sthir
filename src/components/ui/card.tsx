@@ -1,11 +1,25 @@
-import type { HTMLAttributes } from 'react'
+import type { HTMLAttributes, PointerEvent } from 'react'
 import { cn } from '@/lib/utils'
 
-export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+/**
+ * Frosted glass card surface with zero-rerender pointer-tracked specular spotlight
+ * (desktop `pointer: fine` only, suppressed on Solid Paper & reduced transparency).
+ */
+export function Card({ className, onPointerMove, ...props }: HTMLAttributes<HTMLDivElement>) {
+  function handlePointerMove(e: PointerEvent<HTMLDivElement>) {
+    if (e.pointerType === 'mouse') {
+      const rect = e.currentTarget.getBoundingClientRect()
+      e.currentTarget.style.setProperty('--spot-x', `${e.clientX - rect.left}px`)
+      e.currentTarget.style.setProperty('--spot-y', `${e.clientY - rect.top}px`)
+    }
+    onPointerMove?.(e)
+  }
+
   return (
     <div
+      onPointerMove={handlePointerMove}
       className={cn(
-        'glass-card rounded-3xl p-6 transition-all duration-300 hover:-translate-y-0.5',
+        'glass-card rounded-3xl p-6 hover:-translate-y-0.5',
         className,
       )}
       {...props}
@@ -18,5 +32,5 @@ export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingEle
 }
 
 export function CardSubtitle({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('text-sm text-brown-500/80', className)} {...props} />
+  return <p className={cn('text-sm text-[var(--ink-muted)]', className)} {...props} />
 }

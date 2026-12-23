@@ -1,0 +1,17 @@
+{
+  "name": "Sthir — Calm Life Planner",
+  "short_name": "Sthir",
+  "description": "A calm, frosted-glass personal life planner for daily rhythm, wellness, skincare, notes, and ₹ money KPIs.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e6e8ec",
+  "theme_color": "#e6e8ec",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
