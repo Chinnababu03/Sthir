@@ -269,8 +269,14 @@ export function FinoraKpiBoard({
         : derived.emergencyRunwayMonths >= 3
           ? 'status-warn'
           : 'status-danger'
+  const billsActiveTotal = bills.paidCount + bills.pendingCount
   const billsPct =
-    bills.totalAmount > 0 ? Math.min(100, Math.round((bills.paidAmount / bills.totalAmount) * 100)) : 0
+    billsActiveTotal > 0
+      ? Math.min(
+          bills.pendingCount > 0 || bills.remainingAmount > 0 ? 99 : 100,
+          Math.round((bills.paidCount / billsActiveTotal) * 100),
+        )
+      : 0
   const goalsPct =
     goals.goalsTarget > 0
       ? Math.min(100, Math.round((Math.max(0, goals.goalsSaved) / goals.goalsTarget) * 100))
@@ -500,7 +506,7 @@ export function FinoraKpiBoard({
             </div>
             <div className="flex items-baseline justify-between gap-2">
               <p className="font-metric text-3xl font-semibold text-brown-700">
-                {bills.paidCount}/{bills.totalCount}
+                {bills.paidCount}/{billsActiveTotal}
                 <span className="ml-1.5 text-sm font-normal text-[var(--ink-muted)]">paid</span>
               </p>
               <span className="font-metric rounded-full bg-cream-200/75 px-2 py-0.5 text-[10.5px] font-medium text-brown-600">
