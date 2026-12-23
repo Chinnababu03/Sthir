@@ -349,7 +349,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                 {daySummary.done} of {daySummary.total} done
               </p>
             </div>
-            <ul className="space-y-0.5 text-xs text-brown-600">
+            <ul className="w-full min-w-[152px] space-y-0.5 text-xs text-brown-600 md:w-auto">
               {daySummary.pillars.map((pillar) => {
                 const isActive = highlightedPillar === pillar.id
                 return (
@@ -361,19 +361,19 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                       onFocus={() => setHighlightedPillar(pillar.id)}
                       onBlur={() => setHighlightedPillar(null)}
                       className={cn(
-                        'flex w-full items-center gap-2 rounded-lg px-1.5 py-0.5 -mx-1.5 transition-colors cursor-default',
+                        'flex w-full items-center gap-2 rounded-lg px-1.5 py-0.5 -mx-1.5 text-left transition-colors cursor-default',
                         isActive ? 'bg-cream-200/70 text-brown-700' : 'hover:text-brown-700',
                       )}
                     >
                       <span
                         className={cn(
-                          'h-2 w-2 rounded-full transition-transform',
+                          'h-2 w-2 shrink-0 rounded-full transition-transform',
                           isActive && 'scale-125',
                         )}
                         style={{ backgroundColor: pillar.color }}
                       />
-                      <span>{pillar.label}</span>
-                      <span className="font-metric ml-auto text-[11px] text-[var(--ink-muted)]">
+                      <span className="whitespace-nowrap">{pillar.label}</span>
+                      <span className="font-metric ml-auto pl-3 text-[11px] text-[var(--ink-muted)] whitespace-nowrap">
                         {pillar.done}/{pillar.total}
                       </span>
                     </button>
