@@ -522,8 +522,28 @@ export function FinoraKpiBoard({
             </div>
             <div className="flex items-center justify-between gap-2">
               <dt className="text-[var(--ink-muted)]">Remaining</dt>
-              <dd className="font-metric font-medium text-brown-700">{formatINR(bills.remainingAmount)}</dd>
+              <dd
+                className={cn(
+                  'font-metric font-semibold',
+                  bills.remainingAmount > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-brown-700',
+                )}
+              >
+                {formatINR(bills.remainingAmount)}
+              </dd>
             </div>
+            {bills.unpaidCcRefCount > 0 ? (
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--ink-muted)]">CC ref unpaid</dt>
+                <dd className="status-danger font-metric rounded-full px-2 py-0.5 text-[10.5px] font-medium">
+                  {bills.unpaidCcRefCount} · {formatINR(bills.unpaidCcRefAmount)}
+                </dd>
+              </div>
+            ) : bills.skippedCount > 0 ? (
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--ink-muted)]">Skipped</dt>
+                <dd className="font-metric font-medium text-[var(--ink-muted)]">{bills.skippedCount}</dd>
+              </div>
+            ) : null}
           </dl>
         </Card>
 

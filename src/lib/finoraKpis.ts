@@ -38,6 +38,8 @@ export interface FinoraKpiSnapshot {
     totalAmount: number
     paidAmount: number
     remainingAmount: number
+    unpaidCcRefAmount: number
+    unpaidCcRefCount: number
   }
   investments: {
     asOfDate: string | null
@@ -165,6 +167,8 @@ export function validateFinoraKpiResponse(raw: unknown): FinoraKpiPayload | null
       totalAmount: Math.max(0, num(bl.totalAmount)),
       paidAmount: Math.max(0, num(bl.paidAmount)),
       remainingAmount: Math.max(0, num(bl.remainingAmount)),
+      unpaidCcRefAmount: Math.max(0, num(bl.unpaidCcRefAmount)),
+      unpaidCcRefCount: intNonNeg(bl.unpaidCcRefCount),
     },
     investments: {
       asOfDate: optDate(inv.asOfDate),

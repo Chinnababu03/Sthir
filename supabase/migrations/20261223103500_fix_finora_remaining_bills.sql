@@ -1,0 +1,3 @@
+-- Fix phantom ₹37 "remaining" on Monthly Bills (caused by subtracting paid_amount from estimate amount
+-- on already-PAID rows) and include genuinely unpaid `estimate_cc_reference_bills` (e.g. Term Insurance ₹2,300).
+-- Applied live via `fix_finora_remaining_bills` on sanctuary.get_finora_kpis(text).
