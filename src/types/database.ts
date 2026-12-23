@@ -181,6 +181,10 @@ export interface Database {
         Args: { target_month: string }
         Returns: unknown
       }
+      auto_link_finora_by_email: {
+        Args: Record<string, never>
+        Returns: unknown
+      }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>

@@ -1,6 +1,7 @@
 import gsap from 'gsap'
 import {
   CreditCard,
+  ExternalLink,
   Landmark,
   RefreshCw,
   ShieldCheck,
@@ -13,14 +14,19 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
 import {
+  autoLinkFinoraByEmail,
   computeFinoraDerivedMetrics,
   fetchFinoraKpis,
+  type FinoraAutoLinkResult,
   type FinoraKpiPayload,
 } from '@/lib/finoraKpis'
 import { formatFullDate, formatINR, formatMonthYear } from '@/lib/format'
 import { prefersReducedMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
+import { sanitizeImageUrl } from '@/lib/validation'
 import { CashflowPaceBar } from './CashflowPaceBar'
+
+const SAFE_FINORA_URL = sanitizeImageUrl(import.meta.env.VITE_FINORA_URL)
 
 const CAT_COLORS = [
   '#5c9164',
@@ -50,6 +56,8 @@ export function FinoraKpiBoard({
   const [loading, setLoading] = useState(signedIn)
   const [error, setError] = useState('')
   const [payload, setPayload] = useState<FinoraKpiPayload | null>(null)
+  const [linkStatus, setLinkStatus] = useState<FinoraAutoLinkResult['status'] | null>(null)
+  const autoTriedRef = useRef(false)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const leftHeroRef = useRef<HTMLParagraphElement | null>(null)
   const prevLeftRef = useRef(0)
@@ -83,7 +91,7 @@ export function FinoraKpiBoard({
     }
   }, [leftThisMonthTarget])
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (attemptAutoLink = false) => {
     if (!signedIn) {
       setPayload({ linked: false })
       setLoading(false)
@@ -92,7 +100,14 @@ export function FinoraKpiBoard({
     }
     setLoading(true)
     setError('')
-    const res = await fetchFinoraKpis(yearMonthKey)
+    let res = await fetchFinoraKpis(yearMonthKey)
+    if (res.ok && res.data && !res.data.linked && attemptAutoLink) {
+      const linkRes = await autoLinkFinoraByEmail()
+      setLinkStatus(linkRes.status)
+      if (linkRes.linked) {
+        res = await fetchFinoraKpis(yearMonthKey)
+      }
+    }
     setLoading(false)
     if (!res.ok) {
       setError(res.error ?? 'Could not load Finora KPIs.')
@@ -107,8 +122,18 @@ export function FinoraKpiBoard({
     if (!signedIn) return
     let cancelled = false
     async function run() {
-      const res = await fetchFinoraKpis(yearMonthKey)
+      let res = await fetchFinoraKpis(yearMonthKey)
       if (cancelled) return
+      if (res.ok && res.data && !res.data.linked && !autoTriedRef.current) {
+        autoTriedRef.current = true
+        const linkRes = await autoLinkFinoraByEmail()
+        if (cancelled) return
+        setLinkStatus(linkRes.status)
+        if (linkRes.linked) {
+          res = await fetchFinoraKpis(yearMonthKey)
+          if (cancelled) return
+        }
+      }
       if (!res.ok) {
         setError(res.error ?? 'Could not load Finora KPIs.')
         setPayload(null)
@@ -176,6 +201,14 @@ export function FinoraKpiBoard({
   }
 
   if (!payload || !payload.linked) {
+    const statusMessage =
+      linkStatus === 'finora_not_found'
+        ? 'No confirmed Finora account matched your verified email yet. Create one using the same email or Google account, then click Check & link now.'
+        : linkStatus === 'email_unverified'
+          ? 'Please verify your email address in your account first so Sthir can link Finora safely.'
+          : linkStatus === 'conflict'
+            ? 'This Finora profile is already linked to another Sthir account.'
+            : 'Sign in or create a Finora account using the exact same verified email or Google account — Sthir will link and load your KPIs automatically.'
     return (
       <Card className="p-6 sm:p-8 space-y-4">
         <div className="flex items-start gap-3">
@@ -183,18 +216,35 @@ export function FinoraKpiBoard({
             <Landmark size={18} />
           </div>
           <div>
-            <h2 className="font-serif text-xl text-brown-700">Finora KPI sync not linked</h2>
-            <p className="mt-1 text-sm text-[var(--ink-muted)]">
-              Your Clerk account is not linked to a Finora finance profile yet. For security, linking is admin-verified — or use the built-in Local Tracker right here.
+            <h2 className="font-serif text-xl text-brown-700">Connect your Finora account</h2>
+            <p className="mt-1 text-sm leading-relaxed text-[var(--ink-muted)]">
+              {statusMessage}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={onSwitchToLocal}>Open Local Tracker</Button>
-          <Button variant="subtle" onClick={() => void load()}>
-            <RefreshCw size={14} /> Check again
+          {SAFE_FINORA_URL ? (
+            <a
+              href={SAFE_FINORA_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-2xl bg-[var(--accent-main)] px-4 py-2.5 text-sm font-medium text-[var(--accent-fg)] shadow-soft transition-colors hover:bg-[var(--accent-deep)]"
+            >
+              Open Finora <ExternalLink size={14} />
+            </a>
+          ) : null}
+          <Button variant={SAFE_FINORA_URL ? 'soft' : 'primary'} onClick={() => void load(true)}>
+            <RefreshCw size={14} /> Check &amp; link now
+          </Button>
+          <Button variant="subtle" onClick={onSwitchToLocal}>
+            Open Local Tracker
           </Button>
         </div>
+        {!SAFE_FINORA_URL ? (
+          <p className="text-[11px] text-[var(--ink-muted)]">
+            Tip: Set <code className="font-mono">VITE_FINORA_URL</code> in your environment to show a direct launch link to Finora.
+          </p>
+        ) : null}
       </Card>
     )
   }

@@ -313,6 +313,49 @@ export interface FinoraFetchResult {
   error?: string
 }
 
+export interface FinoraAutoLinkResult {
+  linked: boolean
+  status:
+    | 'linked'
+    | 'already_linked'
+    | 'email_unverified'
+    | 'finora_not_found'
+    | 'conflict'
+    | 'unauthorized'
+    | 'error'
+}
+
+const VALID_LINK_STATUSES = new Set<FinoraAutoLinkResult['status']>([
+  'linked',
+  'already_linked',
+  'email_unverified',
+  'finora_not_found',
+  'conflict',
+  'unauthorized',
+])
+
+/**
+ * Attempts safe server-side 1:1 auto-linking between the signed-in Clerk user
+ * and a confirmed Finora account using ONLY verified JWT email claims.
+ */
+export async function autoLinkFinoraByEmail(): Promise<FinoraAutoLinkResult> {
+  const client = getSupabaseClient()
+  if (!client) return { linked: false, status: 'error' }
+
+  const { data, error } = await client.rpc('auto_link_finora_by_email', {})
+  if (error || !isRecord(data)) {
+    if (import.meta.env.DEV && error) {
+      console.warn('[Sthir Finora AutoLink]', error.code, error.message)
+    }
+    return { linked: false, status: 'error' }
+  }
+
+  const status = VALID_LINK_STATUSES.has(data.status as FinoraAutoLinkResult['status'])
+    ? (data.status as FinoraAutoLinkResult['status'])
+    : 'error'
+  return { linked: data.linked === true, status }
+}
+
 /**
  * Fetches aggregated read-only Finora KPIs via `sanctuary.get_finora_kpis`.
  * Never queries `public.*` directly from the client.
