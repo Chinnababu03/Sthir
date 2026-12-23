@@ -1,22 +1,47 @@
-import { Leaf } from 'lucide-react'
+import { AuthenticateWithRedirectCallback } from '@clerk/react'
 import App from '@/App'
 import { AuthScreen } from '@/components/auth/AuthScreen'
+import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
 import { useAuth } from '@/store/AuthContext'
 import { SanctuaryProvider } from '@/store/SanctuaryContext'
+
+const LOADING_PILLARS = [
+  { id: 'schedule' as const, label: 'Schedule', done: 1, total: 1, ratio: 0.9, color: '#9ab0c2' },
+  { id: 'skinHair' as const, label: 'Care', done: 1, total: 1, ratio: 0.85, color: '#cc8b5a' },
+  { id: 'trackers' as const, label: 'Trackers', done: 1, total: 1, ratio: 0.85, color: '#c594a4' },
+  { id: 'habits' as const, label: 'Habits', done: 1, total: 1, ratio: 0.9, color: '#6c8f65' },
+]
 
 export function AuthGate() {
   const { configured, loading, user, guestMode } = useAuth()
 
+  // Handle Google OAuth redirect callback silently inside Sthir's calm chrome
+  if (configured && typeof window !== 'undefined' && window.location.pathname === '/sso-callback') {
+    return (
+      <div
+        className="frost-backdrop relative flex min-h-screen flex-col items-center justify-center gap-3"
+        aria-live="polite"
+      >
+        <CairnIllustration pillars={LOADING_PILLARS} size="sm" />
+        <p className="font-serif text-base text-brown-700">Completing sign-in…</p>
+        <AuthenticateWithRedirectCallback
+          signInFallbackRedirectUrl="/"
+          signUpFallbackRedirectUrl="/"
+        />
+      </div>
+    )
+  }
+
   if (loading) {
     return (
       <div
-        className="flex min-h-screen flex-col items-center justify-center gap-3 bg-cream-100"
+        className="frost-backdrop flex min-h-screen flex-col items-center justify-center gap-3"
         aria-live="polite"
       >
-        <div className="flex h-12 w-12 animate-pulse items-center justify-center rounded-2xl bg-[var(--accent-main)] text-cream-50 shadow-soft">
-          <Leaf size={22} />
+        <div className="animate-pulse">
+          <CairnIllustration pillars={LOADING_PILLARS} size="sm" />
         </div>
-        <p className="font-serif text-base text-brown-600">Opening your sanctuary...</p>
+        <p className="font-serif text-base text-brown-700">Opening Sthir…</p>
       </div>
     )
   }
