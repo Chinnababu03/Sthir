@@ -69,6 +69,7 @@ export function FinoraKpiBoard({
       duration: 0.65,
       ease: 'power2.out',
       onUpdate: () => {
+        prevLeftRef.current = counter.val
         el.textContent = formatINR(counter.val)
       },
       onComplete: () => {
@@ -204,18 +205,18 @@ export function FinoraKpiBoard({
     derived.emiLoadPct === null
       ? 'bg-cream-200/80 text-[var(--ink-muted)]'
       : derived.emiLoadPct > 45
-        ? 'bg-rose-100 text-rose-800'
+        ? 'status-danger'
         : derived.emiLoadPct >= 30
-          ? 'bg-amber-100 text-amber-800'
-          : 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
+          ? 'status-warn'
+          : 'status-accent'
   const runwayTone =
     derived.emergencyRunwayMonths === null
       ? 'bg-cream-200/80 text-[var(--ink-muted)]'
       : derived.emergencyRunwayMonths >= 6
-        ? 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
+        ? 'status-accent'
         : derived.emergencyRunwayMonths >= 3
-          ? 'bg-amber-100 text-amber-800'
-          : 'bg-rose-100 text-rose-800'
+          ? 'status-warn'
+          : 'status-danger'
   const billsPct =
     bills.totalAmount > 0 ? Math.min(100, Math.round((bills.paidAmount / bills.totalAmount) * 100)) : 0
   const goalsPct =
@@ -285,9 +286,7 @@ export function FinoraKpiBoard({
                   <span
                     className={cn(
                       'font-metric rounded-full px-2.5 py-0.5 text-[11px] font-medium',
-                      derived.dailySafeSpend >= 0
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
-                        : 'bg-rose-100 text-rose-800',
+                      derived.dailySafeSpend >= 0 ? 'status-accent' : 'status-danger',
                     )}
                   >
                     {derived.dailySafeSpend >= 0
@@ -391,9 +390,7 @@ export function FinoraKpiBoard({
             <span
               className={cn(
                 'font-metric rounded-full px-2 py-0.5 font-medium',
-                investments.profitLoss >= 0
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
-                  : 'bg-rose-100 text-rose-800',
+                investments.profitLoss >= 0 ? 'status-accent' : 'status-danger',
               )}
             >
               {investments.profitLoss >= 0 ? '+' : ''}

@@ -11,25 +11,25 @@ type AuthTab = 'signin' | 'signup'
 
 const clerkAppearance = {
   variables: {
-    colorPrimary: '#7f9a6a',
-    colorBackground: '#fdfbf7',
-    colorInputBackground: '#fbf7f0',
-    colorText: '#4f3f33',
-    colorTextSecondary: '#6b5544',
-    colorNeutral: '#8a6a4e',
+    colorPrimary: '#4f7349',
+    colorBackground: '#ffffff',
+    colorInputBackground: '#eceef2',
+    colorText: '#141518',
+    colorTextSecondary: '#535762',
+    colorNeutral: '#4c5059',
     borderRadius: '1rem',
-    fontFamily: "'Inter', ui-sans-serif, system-ui, sans-serif",
+    fontFamily: "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif",
   },
   elements: {
     rootBox: 'w-full',
     cardBox: 'w-full shadow-none border-0 bg-transparent',
     card: 'w-full shadow-none border-0 bg-transparent p-0',
     headerTitle: 'font-serif text-brown-700',
-    headerSubtitle: 'text-brown-500/85',
+    headerSubtitle: 'text-[var(--ink-muted)]',
     socialButtonsBlockButton:
       'rounded-2xl border border-cream-300 bg-cream-100/80 text-brown-700 hover:bg-cream-200/70 shadow-none',
     formButtonPrimary:
-      'rounded-2xl bg-[var(--accent-main)] hover:bg-[var(--accent-deep)] text-cream-50 shadow-soft',
+      'rounded-2xl bg-[var(--accent-main)] hover:bg-[var(--accent-deep)] text-[var(--accent-fg)] shadow-soft',
     formFieldInput:
       'rounded-2xl border border-cream-300 bg-cream-100/80 text-brown-700',
     footer: 'hidden',

@@ -20,8 +20,15 @@ export function ToastViewport() {
   useEffect(() => {
     if (!levelUpOpen) return
     pause()
-    return () => resume()
-  }, [levelUpOpen, pause, resume])
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') actions.dismissLevelUp()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      resume()
+    }
+  }, [actions, levelUpOpen, pause, resume])
 
   useLayoutEffect(() => {
     if (prefersReducedMotion() || !toastListRef.current) return
@@ -72,7 +79,7 @@ export function ToastViewport() {
         ref={toastListRef}
         aria-live="polite"
         aria-atomic="false"
-        className="pointer-events-none fixed bottom-24 right-4 z-40 flex flex-col gap-2 sm:right-6 lg:bottom-6"
+        className="pointer-events-none fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col gap-2 sm:right-6 lg:bottom-6"
       >
         {meta.toasts.map((toast) => (
           <div
@@ -110,7 +117,7 @@ export function ToastViewport() {
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Level up celebration"
+          aria-labelledby="level-up-title"
         >
           <div
             ref={levelOverlayRef}
@@ -127,7 +134,7 @@ export function ToastViewport() {
             >
               <Sparkles size={28} />
             </div>
-            <h2 className="mt-4 font-serif text-2xl text-brown-700">Your forest grew</h2>
+            <h2 id="level-up-title" className="mt-4 font-serif text-2xl text-brown-700">Your forest grew</h2>
             <p className="mt-2 text-sm text-[var(--ink-muted)]">
               You reached{' '}
               <span className="font-semibold text-brown-700">

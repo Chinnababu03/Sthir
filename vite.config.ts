@@ -14,13 +14,12 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-')) {
-            return 'charts'
-          }
-          if (id.includes('node_modules/framer-motion')) {
-            return 'motion'
-          }
-          if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
+          const normalized = id.replaceAll('\\', '/')
+          if (
+            normalized.includes('/node_modules/react/') ||
+            normalized.includes('/node_modules/react-dom/') ||
+            normalized.includes('/node_modules/scheduler/')
+          ) {
             return 'react-vendor'
           }
         },

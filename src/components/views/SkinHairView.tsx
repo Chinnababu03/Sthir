@@ -222,7 +222,7 @@ export function SkinHairView() {
                               className={cn(
                                 'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border cursor-pointer',
                                 done
-                                  ? 'border-sage-500 bg-sage-400 text-white'
+                                  ? 'border-[var(--accent-main)] bg-[var(--accent-main)] text-[var(--accent-fg)]'
                                   : 'border-cream-300 bg-cream-50',
                               )}
                             >
@@ -245,7 +245,7 @@ export function SkinHairView() {
                               type="button"
                               aria-label={`Delete ${step.title}`}
                               onClick={() => actions.removeRoutineStep(group.key, step.id)}
-                              className="rounded-lg p-1 text-[var(--ink-muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-pink-100 hover:text-brown-700 cursor-pointer"
+                              className="rounded-lg p-1 text-[var(--ink-muted)] opacity-70 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 hover:bg-pink-100 hover:text-brown-700 cursor-pointer"
                             >
                               <Trash2 size={12} />
                             </button>
@@ -296,7 +296,7 @@ export function SkinHairView() {
                       type="button"
                       aria-label={`Remove ${prod.name}`}
                       onClick={() => actions.removeSkinHairProduct(prod.id)}
-                      className="rounded-lg p-1 text-[var(--ink-muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-pink-100 hover:text-brown-700 cursor-pointer"
+                      className="rounded-lg p-1 text-[var(--ink-muted)] opacity-70 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 hover:bg-pink-100 hover:text-brown-700 cursor-pointer"
                     >
                       <Trash2 size={13} />
                     </button>

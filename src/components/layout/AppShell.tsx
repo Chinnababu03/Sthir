@@ -1,5 +1,5 @@
 import { UserButton } from '@clerk/react'
-import { Menu, Search, Settings, X } from 'lucide-react'
+import { Menu, Search, Settings } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
 import { ToastViewport } from '@/components/ui/toast'
@@ -146,7 +146,8 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
 
           <main
             id="main-content"
-            className="mx-auto w-full max-w-[1380px] flex-1 px-3 pb-24 pt-4 sm:px-6 sm:pb-12 sm:pt-6 lg:px-8"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-[1380px] flex-1 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 focus:outline-none sm:px-6 sm:pb-12 sm:pt-6 lg:px-8"
           >
             {children}
           </main>
@@ -163,7 +164,8 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
         >
           <button
             type="button"
-            aria-label="Close navigation menu"
+            tabIndex={-1}
+            aria-hidden="true"
             onClick={() => setDrawerOpen(false)}
             className="absolute inset-0 bg-brown-700/25 backdrop-blur-[2px] cursor-pointer"
           />
@@ -177,16 +179,9 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
                 setPaletteOpen(true)
               }}
               isDrawer
+              onCloseDrawer={() => setDrawerOpen(false)}
               onAfterNavigate={() => setDrawerOpen(false)}
             />
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(false)}
-              aria-label="Close navigation menu"
-              className="glass-chrome absolute -right-11 top-4 flex h-9 w-9 items-center justify-center rounded-full text-brown-700 cursor-pointer"
-            >
-              <X size={17} />
-            </button>
           </div>
         </div>
       ) : null}

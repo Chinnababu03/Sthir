@@ -1,5 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,400..600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
+@custom-variant dark (&:where([data-theme='twilight'], [data-theme='twilight'] *, [data-theme='forest'], [data-theme='forest'] *));
 
 @theme {
   --font-serif: 'Fraunces', ui-serif, Georgia, serif;
@@ -69,8 +69,17 @@
   --ink-muted: #535762;
   --accent-soft: #e3ece0;
   --accent-mid: #a4c39c;
-  --accent-main: #6a8f63;
-  --accent-deep: #435f3e;
+  --accent-main: #4f7349;
+  --accent-deep: #375432;
+  --accent-fg: #fdfefd;
+  --status-danger-bg: #fde8ec;
+  --status-danger-fg: #9f1239;
+  --status-warn-bg: #fef3c7;
+  --status-warn-fg: #92400e;
+  --shelf-from: #ece8e1;
+  --shelf-to: #ddd6cb;
+  --shelf-ledge-from: #7a6552;
+  --shelf-ledge-to: #4d3e31;
   --pill-active-bg: #141518;
   --pill-active-fg: #fdfdfe;
   --frost-orb-1: rgba(203, 224, 198, 0.72);
@@ -99,8 +108,9 @@
   --ink-muted: #5c4b3c;
   --accent-soft: #e3ece0;
   --accent-mid: #a9c297;
-  --accent-main: #607d4c;
-  --accent-deep: #415831;
+  --accent-main: #516d40;
+  --accent-deep: #394e2b;
+  --accent-fg: #fdfbf7;
   --pill-active-bg: #2f241b;
   --pill-active-fg: #fdfbf7;
   --frost-orb-1: rgba(168, 198, 148, 0.68);
@@ -218,13 +228,29 @@
   --color-brown-700: #f6f3fc;
   --ink-muted: #c2badd;
   --color-sage-100: #263930;
+  --color-sage-200: #355041;
   --color-lavender-100: #30284e;
+  --color-lavender-200: #44386c;
   --color-peach-100: #3f2d2c;
+  --color-peach-200: #593d39;
   --color-pink-100: #3e2839;
+  --color-pink-200: #5a3852;
+  --color-beige-100: #27223c;
+  --color-beige-200: #1e1a30;
+  --color-beige-300: #3b3459;
   --accent-soft: #332c54;
   --accent-mid: #7c67bd;
   --accent-main: #b49ef2;
   --accent-deep: #e2dafd;
+  --accent-fg: #14121d;
+  --status-danger-bg: rgba(244, 63, 94, 0.22);
+  --status-danger-fg: #fecdd3;
+  --status-warn-bg: rgba(245, 158, 11, 0.22);
+  --status-warn-fg: #fde68a;
+  --shelf-from: #2a2440;
+  --shelf-to: #1d192f;
+  --shelf-ledge-from: #493e69;
+  --shelf-ledge-to: #2d2544;
   --pill-active-bg: #f6f3fc;
   --pill-active-fg: #181427;
   --frost-orb-1: rgba(128, 98, 224, 0.42);
@@ -252,13 +278,29 @@
   --color-brown-700: #eef4ef;
   --ink-muted: #b4c9bc;
   --color-sage-100: #253b2c;
+  --color-sage-200: #34523d;
   --color-lavender-100: #2b293d;
+  --color-lavender-200: #3d3a54;
   --color-peach-100: #3b2d24;
+  --color-peach-200: #554032;
   --color-pink-100: #3a272f;
+  --color-pink-200: #533642;
+  --color-beige-100: #223027;
+  --color-beige-200: #19241d;
+  --color-beige-300: #34473b;
   --accent-soft: #263b2d;
   --accent-mid: #638e5f;
   --accent-main: #98c790;
   --accent-deep: #d6f0d4;
+  --accent-fg: #121b16;
+  --status-danger-bg: rgba(244, 63, 94, 0.22);
+  --status-danger-fg: #fecdd3;
+  --status-warn-bg: rgba(245, 158, 11, 0.22);
+  --status-warn-fg: #fde68a;
+  --shelf-from: #233128;
+  --shelf-to: #18231c;
+  --shelf-ledge-from: #3b5042;
+  --shelf-ledge-to: #223027;
   --pill-active-bg: #eef4ef;
   --pill-active-fg: #121b16;
   --frost-orb-1: rgba(102, 168, 108, 0.36);
@@ -297,10 +339,43 @@
   --font-metric: 'Outfit', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
 }
 
+/* Optical size harmony for Cormorant Garamond in atelier mode */
+:root[data-font='atelier'] h1,
+:root[data-font='atelier'] h2,
+:root[data-font='atelier'] h3 {
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
+/* Semantic status badges & accent foreground helpers */
+.status-danger {
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+}
+
+.status-warn {
+  background-color: var(--status-warn-bg);
+  color: var(--status-warn-fg);
+}
+
+.status-accent {
+  background-color: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.accent-solid {
+  background-color: var(--accent-main);
+  color: var(--accent-fg);
+}
+
+.accent-solid:hover {
+  background-color: var(--accent-deep);
+}
+
 /* Dark theme filled-accent button contrast */
 :root[data-theme='twilight'] .bg-\[var\(--accent-main\)\],
 :root[data-theme='forest'] .bg-\[var\(--accent-main\)\] {
-  color: #14121d;
+  color: var(--accent-fg);
 }
 
 /* GPU-safe fixed frost backdrop (replaces janky background-attachment: fixed on iOS) */

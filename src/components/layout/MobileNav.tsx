@@ -20,7 +20,7 @@ export function MobileNav({ activeRoute, onNavigate, onOpenDrawer }: MobileNavPr
   return (
     <nav
       aria-label="Mobile navigation"
-      className="glass-chrome fixed inset-x-3 bottom-3 z-20 flex items-center justify-around rounded-3xl px-2 py-1.5 sm:hidden"
+      className="glass-chrome fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex items-center justify-around rounded-3xl px-2 py-1.5 sm:hidden"
     >
       {items.map(({ id, label, icon: Icon }) => {
         const active = activeRoute === id

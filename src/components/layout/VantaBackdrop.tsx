@@ -29,6 +29,9 @@ export function VantaBackdrop({
   surfaceStyle = 'frost',
 }: VantaBackdropProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const instanceRef = useRef<VantaEffectInstance | null>(null)
+  const effectRef = useRef<VantaEffectId>(effect)
+  const paletteRef = useRef(getVantaPalette(theme))
   const [hidden, setHidden] = useState(() =>
     typeof document !== 'undefined' ? document.hidden : false,
   )
@@ -37,6 +40,20 @@ export function VantaBackdrop({
     prefersReducedTransparency(),
   )
   const [webglSupported] = useState(() => isWebGLSupported())
+  const [idleReady, setIdleReady] = useState(false)
+
+  useEffect(() => {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(() => setIdleReady(true), { timeout: 1200 })
+      return () => win.cancelIdleCallback?.(id)
+    }
+    const timer = window.setTimeout(() => setIdleReady(true), 200)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     const onVisibility = () => setHidden(document.hidden)
@@ -64,15 +81,23 @@ export function VantaBackdrop({
   }, [])
 
   const palette = getVantaPalette(theme)
-  const active = shouldEnableVanta({
-    effect,
-    surfaceStyle,
-    reducedMotion,
-    reducedTransparency,
-    hidden,
-    webglSupported,
-  })
+  useEffect(() => {
+    paletteRef.current = palette
+    effectRef.current = effect
+  }, [palette, effect])
 
+  const active =
+    idleReady &&
+    shouldEnableVanta({
+      effect,
+      surfaceStyle,
+      reducedMotion,
+      reducedTransparency,
+      hidden,
+      webglSupported,
+    })
+
+  // Create/destroy WebGL instance ONLY when `active` or `effect` changes — never on theme click
   useEffect(() => {
     if (!active || !containerRef.current) return
     const el = containerRef.current
@@ -101,12 +126,13 @@ export function VantaBackdrop({
           return
         }
 
+        const p = paletteRef.current
         const effectOpts =
           effect === 'clouds'
-            ? palette.clouds
+            ? p.clouds
             : effect === 'waves'
-              ? { scale: 1.0, scaleMobile: 1.0, ...palette.waves }
-              : palette.fog
+              ? { scale: 1.0, scaleMobile: 1.0, ...p.waves }
+              : p.fog
 
         instance = factory({
           el,
@@ -118,10 +144,12 @@ export function VantaBackdrop({
           minWidth: 200,
           ...effectOpts,
         })
+        instanceRef.current = instance
       } catch (err) {
         console.warn('[Sthir Vanta] Falling back to CSS backdrop:', err)
         destroyVantaInstance(instance)
         instance = null
+        instanceRef.current = null
       }
     }
 
@@ -131,8 +159,26 @@ export function VantaBackdrop({
       guard.cancel()
       destroyVantaInstance(instance)
       instance = null
+      instanceRef.current = null
     }
-  }, [active, effect, palette])
+  }, [active, effect])
+
+  // Seamless zero-flash theme palette update via setOptions()
+  useEffect(() => {
+    const inst = instanceRef.current as (VantaEffectInstance & { setOptions?: (opts: Record<string, unknown>) => void }) | null
+    if (!inst || typeof inst.setOptions !== 'function') return
+    const opts =
+      effect === 'clouds'
+        ? palette.clouds
+        : effect === 'waves'
+          ? { scale: 1.0, scaleMobile: 1.0, ...palette.waves }
+          : palette.fog
+    try {
+      inst.setOptions(opts)
+    } catch {
+      // Older Vanta versions safely ignore unsupported option keys
+    }
+  }, [palette, effect])
 
   return (
     <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
@@ -148,7 +194,7 @@ export function VantaBackdrop({
             style={{ opacity: palette.canvasOpacity }}
           />
           <div
-            className="absolute inset-0"
+            className="absolute inset-0 transition-colors duration-500"
             style={{ backgroundColor: palette.veilColor }}
           />
         </>

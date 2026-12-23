@@ -48,26 +48,21 @@ export function BreathingWidget() {
     if (!outer || !inner) return
 
     if (!isRunning || prefersReducedMotion()) {
-      gsap.to([outer, inner], { scale: 1, duration: 0.35, ease: 'power2.out' })
-      return
+      const resetTween = gsap.to([outer, inner], { scale: 1, duration: 0.35, ease: 'power2.out' })
+      return () => {
+        resetTween.kill()
+      }
     }
 
+    // Exact 12s 4-4-4 timeline synced to phaseLabel(): inhale (4s), hold shimmer (4s), exhale (4s)
     const ctx = gsap.context(() => {
-      gsap.to(outer, {
-        scale: 1.24,
-        duration: 3,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-      })
-      gsap.to(inner, {
-        scale: 1.15,
-        duration: 3,
-        delay: 0.25,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-      })
+      const tl = gsap.timeline({ repeat: -1 })
+      tl.to(outer, { scale: 1.26, duration: 4, ease: 'sine.inOut' }, 0)
+        .to(inner, { scale: 1.18, duration: 4, ease: 'sine.inOut' }, 0.12)
+        .to(outer, { scale: 1.22, duration: 2, ease: 'sine.inOut' }, 4)
+        .to(outer, { scale: 1.26, duration: 2, ease: 'sine.inOut' }, 6)
+        .to(outer, { scale: 1, duration: 4, ease: 'sine.inOut' }, 8)
+        .to(inner, { scale: 1, duration: 4, ease: 'sine.inOut' }, 8.08)
     })
     return () => ctx.revert()
   }, [isRunning])
@@ -110,7 +105,7 @@ export function BreathingWidget() {
             className={cn(
               'rounded-xl px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
               duration === d
-                ? 'bg-[var(--accent-main)] text-cream-50'
+                ? 'bg-[var(--accent-main)] text-[var(--accent-fg)]'
                 : 'bg-cream-200 text-brown-600 hover:bg-cream-300',
             )}
           >

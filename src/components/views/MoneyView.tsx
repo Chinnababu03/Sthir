@@ -127,18 +127,18 @@ export function MoneyView() {
     localKpis.billsLoadPct === null
       ? 'bg-cream-200/80 text-[var(--ink-muted)]'
       : localKpis.billsLoadPct > 45
-        ? 'bg-rose-100 text-rose-800'
+        ? 'status-danger'
         : localKpis.billsLoadPct >= 30
-          ? 'bg-amber-100 text-amber-800'
-          : 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
+          ? 'status-warn'
+          : 'status-accent'
   const runwayTone =
     localKpis.emergencyRunwayMonths === null
       ? 'bg-cream-200/80 text-[var(--ink-muted)]'
       : localKpis.emergencyRunwayMonths >= 6
-        ? 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
+        ? 'status-accent'
         : localKpis.emergencyRunwayMonths >= 3
-          ? 'bg-amber-100 text-amber-800'
-          : 'bg-rose-100 text-rose-800'
+          ? 'status-warn'
+          : 'status-danger'
   const weekExpensesTotal = weekEntries
     .filter((f) => f.kind === 'expense')
     .reduce((sum, f) => sum + f.amount, 0)
@@ -258,6 +258,7 @@ export function MoneyView() {
       duration: 0.55,
       ease: 'power2.out',
       onUpdate: () => {
+        prevBalanceRef.current = counter.val
         el.textContent = formatINR(Math.round(counter.val))
       },
       onComplete: () => {
@@ -444,9 +445,7 @@ export function MoneyView() {
                       <span
                         className={cn(
                           'font-metric rounded-full px-2.5 py-0.5 font-medium',
-                          localKpis.dailySafeSpend >= 0
-                            ? 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
-                            : 'bg-rose-100 text-rose-800',
+                          localKpis.dailySafeSpend >= 0 ? 'status-accent' : 'status-danger',
                         )}
                       >
                         {localKpis.dailySafeSpend >= 0
@@ -725,7 +724,7 @@ export function MoneyView() {
                       type="button"
                       aria-label={`Remove ${entry.label}`}
                       onClick={() => actions.removeFinanceEntry(entry.id)}
-                      className="rounded p-1 text-[var(--ink-muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                      className="rounded p-1 text-[var(--ink-muted)] opacity-70 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 cursor-pointer"
                     >
                       <Trash2 size={12} />
                     </button>
@@ -776,7 +775,7 @@ export function MoneyView() {
                         className={cn(
                           'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border cursor-pointer',
                           paid
-                            ? 'border-sage-500 bg-sage-400 text-white'
+                            ? 'border-[var(--accent-main)] bg-[var(--accent-main)] text-[var(--accent-fg)]'
                             : 'border-cream-300 bg-cream-50',
                         )}
                       >
@@ -802,7 +801,7 @@ export function MoneyView() {
                         type="button"
                         aria-label={`Delete bill ${bill.title}`}
                         onClick={() => actions.removeRecurringBill(bill.id)}
-                        className="rounded p-1 text-[var(--ink-muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                        className="rounded p-1 text-[var(--ink-muted)] opacity-70 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 cursor-pointer"
                       >
                         <Trash2 size={12} />
                       </button>

@@ -90,8 +90,8 @@ export function WorkoutWidget() {
             value={ratio}
             size={64}
             strokeWidth={6}
-            trackColor="#f5ede1"
-            strokeColor="#eda276"
+            trackColor="color-mix(in srgb, var(--color-peach-300) 24%, transparent)"
+            strokeColor="var(--color-peach-400)"
             label={isSteps ? 'Daily steps progress' : 'Workout progress'}
           />
           <span className="font-metric absolute text-sm font-semibold text-brown-700">

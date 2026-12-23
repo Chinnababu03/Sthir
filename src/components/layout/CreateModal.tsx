@@ -342,7 +342,7 @@ export function CreateModal({ open, onClose }: CreateModalProps) {
                 className={inputClass}
               />
             </label>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <label className="block text-xs font-medium text-brown-600">
                 Type
                 <select

@@ -54,6 +54,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
   const [selectedDate, setSelectedDate] = useState(todayKey)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const heroCardRef = useRef<HTMLDivElement | null>(null)
+  const cairnParallaxRef = useRef<HTMLDivElement | null>(null)
   const percentRef = useRef<HTMLParagraphElement | null>(null)
   const prevPercentRef = useRef(0)
   useRouteMotion(rootRef)
@@ -153,39 +154,52 @@ export function TodayView({ onNavigate }: TodayViewProps) {
     return () => ctx.revert()
   }, [])
 
-  // Desktop-only subtle pointer parallax on Hero Cairn
+  // Desktop-only subtle pointer parallax on wrapper div (keeps inner SVG float tween conflict-free)
   useEffect(() => {
     const hero = heroCardRef.current
-    if (!hero || prefersReducedMotion()) return
+    const wrap = cairnParallaxRef.current
+    if (!hero || !wrap || prefersReducedMotion()) return
     const finePointer =
       typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches
     if (!finePointer) return
-    const cairn = hero.querySelector<SVGSVGElement>('[data-cairn="hero"]')
-    if (!cairn) return
 
-    const xTo = gsap.quickTo(cairn, 'x', { duration: 0.6, ease: 'power2.out' })
-    const yTo = gsap.quickTo(cairn, 'y', { duration: 0.6, ease: 'power2.out' })
+    const xTo = gsap.quickTo(wrap, 'x', { duration: 0.6, ease: 'power2.out' })
+    const yTo = gsap.quickTo(wrap, 'y', { duration: 0.6, ease: 'power2.out' })
+    let rect = hero.getBoundingClientRect()
+    let rafId = 0
+    let lastX = 0
+    let lastY = 0
 
+    const onEnter = () => {
+      rect = hero.getBoundingClientRect()
+    }
     const onMove = (e: PointerEvent) => {
-      const rect = hero.getBoundingClientRect()
-      const rx = (e.clientX - rect.left) / Math.max(rect.width, 1) - 0.5
-      const ry = (e.clientY - rect.top) / Math.max(rect.height, 1) - 0.5
-      xTo(rx * 12)
-      yTo(ry * 10)
+      lastX = (e.clientX - rect.left) / Math.max(rect.width, 1) - 0.5
+      lastY = (e.clientY - rect.top) / Math.max(rect.height, 1) - 0.5
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(() => {
+          xTo(lastX * 12)
+          yTo(lastY * 10)
+          rafId = 0
+        })
+      }
     }
     const onLeave = () => {
       xTo(0)
       yTo(0)
     }
+    hero.addEventListener('pointerenter', onEnter)
     hero.addEventListener('pointermove', onMove)
     hero.addEventListener('pointerleave', onLeave)
     return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      hero.removeEventListener('pointerenter', onEnter)
       hero.removeEventListener('pointermove', onMove)
       hero.removeEventListener('pointerleave', onLeave)
     }
   }, [])
 
-  // Smooth hero completion % count-up tween
+  // Smooth hero completion % count-up tween (updates ref inside onUpdate so rapid clicks never jump back)
   useEffect(() => {
     const el = percentRef.current
     if (!el) return
@@ -201,6 +215,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
       duration: 0.55,
       ease: 'power2.out',
       onUpdate: () => {
+        prevPercentRef.current = counter.val
         el.textContent = `${Math.round(counter.val)}%`
       },
       onComplete: () => {
@@ -265,9 +280,13 @@ export function TodayView({ onNavigate }: TodayViewProps) {
         <Card className="p-6 sm:p-8 lg:px-10 lg:py-8">
         <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
           <div className="min-w-0 flex-1">
-            <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-              {dayName} · {formatFullDate(selectedDate)}
-              {isToday ? ' · Today' : ''}
+            <p className="mb-1.5 flex items-center gap-2 text-xs font-medium text-[var(--ink-muted)]">
+              <span>{dayName}, {formatFullDate(selectedDate)}</span>
+              {isToday ? (
+                <span className="status-accent rounded-full px-2 py-0.5 text-[10.5px] font-medium">
+                  Today
+                </span>
+              ) : null}
             </p>
             <h1 className="font-serif text-3xl font-medium tracking-tight text-brown-700 sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
               {headline}
@@ -308,8 +327,8 @@ export function TodayView({ onNavigate }: TodayViewProps) {
             )}
           </div>
 
-          {/* Center Cairn Illustration */}
-          <div className="mx-auto md:mx-0">
+          {/* Center Cairn Illustration (parallax wrapper separate from float SVG) */}
+          <div ref={cairnParallaxRef} className="mx-auto md:mx-0">
             <CairnIllustration
               pillars={daySummary.pillars}
               highlightedPillar={highlightedPillar}
@@ -318,7 +337,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
 
           {/* Right Completion % & 4-pillar interactive dot legend */}
           <div className="flex w-full items-center justify-between gap-6 md:w-auto md:flex-col md:items-start md:gap-2.5">
-            <div>
+            <div aria-live="polite">
               <p
                 ref={percentRef}
                 className="font-metric text-4xl font-semibold leading-none text-brown-700 sm:text-5xl"
@@ -440,7 +459,11 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                     value={summary.ratio}
                     size={34}
                     strokeWidth={2.5}
-                    trackColor={selected ? 'rgba(255,255,255,0.28)' : 'rgba(120,124,134,0.2)'}
+                    trackColor={
+                      selected
+                        ? 'color-mix(in srgb, var(--pill-active-fg) 26%, transparent)'
+                        : 'color-mix(in srgb, var(--color-brown-400) 20%, transparent)'
+                    }
                     strokeColor={selected ? 'currentColor' : 'var(--accent-main)'}
                     label={`${summary.percent}% complete`}
                   />
@@ -509,8 +532,8 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                     className={cn(
                       'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer',
                       item.completed
-                        ? 'border-sage-500 bg-sage-400 text-white'
-                        : 'border-cream-300 bg-cream-50/70 hover:border-sage-400',
+                        ? 'border-[var(--accent-main)] bg-[var(--accent-main)] text-[var(--accent-fg)]'
+                        : 'border-cream-300 bg-cream-50/70 hover:border-[var(--accent-main)]',
                     )}
                   >
                     {item.completed ? <Check size={12} strokeWidth={3} /> : null}
@@ -535,7 +558,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                     type="button"
                     aria-label={`Delete ${item.title}`}
                     onClick={() => actions.removeScheduleItem(item.id)}
-                    className="rounded-lg p-1 text-[var(--ink-muted)] opacity-0 transition-opacity hover:bg-pink-100 hover:text-brown-700 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                    className="rounded-lg p-1 text-[var(--ink-muted)] opacity-70 transition-opacity hover:bg-pink-100 hover:text-brown-700 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 cursor-pointer"
                   >
                     <Trash2 size={13} />
                   </button>
@@ -585,7 +608,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                         className={cn(
                           'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border cursor-pointer',
                           done
-                            ? 'border-sage-500 bg-sage-400 text-white'
+                            ? 'border-[var(--accent-main)] bg-[var(--accent-main)] text-[var(--accent-fg)]'
                             : 'border-cream-300 bg-cream-50/70',
                         )}
                       >
@@ -601,7 +624,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                         type="button"
                         aria-label={`Remove tracker ${t.label}`}
                         onClick={() => actions.removeTracker(t.id)}
-                        className="rounded-lg p-1 text-[var(--ink-muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                        className="rounded-lg p-1 text-[var(--ink-muted)] opacity-70 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 cursor-pointer"
                       >
                         <Trash2 size={12} />
                       </button>
@@ -616,7 +639,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
           <div className="border-t border-cream-300/60 pt-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-brown-700">Water</span>
-              <span className="font-metric text-xs text-[var(--ink-muted)]">
+              <span className="font-metric text-xs text-[var(--ink-muted)]" aria-live="polite">
                 {waterCount} of {state.hydrationTarget} glasses
               </span>
             </div>
@@ -635,7 +658,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                     className={cn(
                       'flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer',
                       filled
-                        ? 'bg-sky-100 text-sky-600'
+                        ? 'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300'
                         : 'bg-cream-200/70 text-[var(--ink-muted)] hover:bg-cream-200',
                     )}
                   >
@@ -811,9 +834,9 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                       aria-label={`Mark ${rem.title} ${rem.completed ? 'active' : 'done'}`}
                       onClick={() => actions.toggleReminder(rem.id)}
                       className={cn(
-                        'mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border cursor-pointer',
+                        'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border cursor-pointer',
                         rem.completed
-                          ? 'border-sage-500 bg-sage-400 text-white'
+                          ? 'border-[var(--accent-main)] bg-[var(--accent-main)] text-[var(--accent-fg)]'
                           : 'border-cream-300 bg-cream-50/70',
                       )}
                     >
@@ -833,7 +856,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                       type="button"
                       aria-label={`Delete ${rem.title}`}
                       onClick={() => actions.removeReminder(rem.id)}
-                      className="rounded p-0.5 text-[var(--ink-muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                      className="rounded p-0.5 text-[var(--ink-muted)] opacity-70 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 cursor-pointer"
                     >
                       <Trash2 size={12} />
                     </button>
@@ -872,7 +895,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                         className={cn(
                           'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border cursor-pointer',
                           done
-                            ? 'border-sage-500 bg-sage-400 text-white'
+                            ? 'border-[var(--accent-main)] bg-[var(--accent-main)] text-[var(--accent-fg)]'
                             : 'border-cream-300 bg-cream-50/70',
                         )}
                       >
@@ -890,7 +913,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                         type="button"
                         aria-label={`Delete habit ${h.label}`}
                         onClick={() => actions.removeHabit(h.id)}
-                        className="rounded p-0.5 text-[var(--ink-muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                        className="rounded p-0.5 text-[var(--ink-muted)] opacity-70 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 cursor-pointer"
                       >
                         <Trash2 size={12} />
                       </button>

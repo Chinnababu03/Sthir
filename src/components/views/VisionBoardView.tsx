@@ -83,22 +83,22 @@ export function VisionBoardView() {
                   type="button"
                   aria-label={`Remove ${item.label}`}
                   onClick={() => actions.removeVisionItem(item.id)}
-                  className="absolute right-3 top-3 z-10 rounded-xl bg-cream-50/80 p-2 text-brown-600 opacity-0 backdrop-blur-sm transition-opacity hover:bg-cream-50 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                  className="absolute right-3 top-3 z-10 rounded-xl bg-black/55 p-2 text-white opacity-80 backdrop-blur-sm transition-opacity hover:bg-black/75 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 cursor-pointer"
                 >
                   <Trash2 size={14} />
                 </button>
                 <div
                   className={
                     safeUrl
-                      ? 'relative z-10 rounded-2xl bg-brown-700/60 p-3 text-cream-50 backdrop-blur-sm'
+                      ? 'relative z-10 rounded-2xl bg-black/60 p-3 text-white backdrop-blur-sm'
                       : 'relative z-10'
                   }
                 >
-                  <h3 className={`font-serif text-lg ${safeUrl ? 'text-cream-50' : 'text-brown-700'}`}>
+                  <h3 className={`font-serif text-lg ${safeUrl ? 'text-white' : 'text-[#1f1e1c]'}`}>
                     {item.label}
                   </h3>
                   {item.note ? (
-                    <p className={`mt-0.5 text-xs ${safeUrl ? 'text-cream-100/90' : 'text-brown-700/80'}`}>
+                    <p className={`mt-0.5 text-xs ${safeUrl ? 'text-white/90' : 'text-[#2f2c27]/85'}`}>
                       {item.note}
                     </p>
                   ) : null}
@@ -139,7 +139,11 @@ export function VisionBoardView() {
                 placeholder="Optional https:// image URL"
                 className="w-full rounded-2xl border border-cream-300 bg-cream-100 px-3.5 py-2.5 text-sm"
               />
-              {urlError ? <p className="mt-1 text-xs text-brown-700">{urlError}</p> : null}
+              {urlError ? (
+                <p role="alert" className="mt-1 text-xs font-medium text-rose-700 dark:text-rose-300">
+                  {urlError}
+                </p>
+              ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
               {gradients.map((g, i) => (

@@ -75,7 +75,7 @@ export function CollectionsView() {
                     size="sm"
                   />
                   <p className="mt-2 font-serif text-sm text-brown-700">{tree.label}</p>
-                  <p className="text-[11px] text-brown-500/80">
+                  <p className="text-[11px] text-[var(--ink-muted)]">
                     {unlocked ? 'Growing' : `Unlocks Lv ${tree.unlockLevel}`}
                   </p>
                 </div>
@@ -84,9 +84,14 @@ export function CollectionsView() {
           </div>
         </Card>
 
-        <div className="relative rounded-3xl bg-gradient-to-b from-beige-100 to-beige-200 p-6 pb-12 shadow-soft-lg sm:p-8 sm:pb-14">
+        <div
+          className="relative rounded-3xl border border-cream-300/60 p-6 pb-12 shadow-soft-lg sm:p-8 sm:pb-14"
+          style={{
+            background: 'linear-gradient(to bottom, var(--shelf-from), var(--shelf-to))',
+          }}
+        >
           <h2 className="font-serif text-xl text-brown-700">Achievements Shelf</h2>
-          <p className="text-sm text-brown-500/80">
+          <p className="text-sm text-[var(--ink-muted)]">
             {unlockedCount} of {achievements.length} keepsakes earned
           </p>
 
@@ -113,14 +118,14 @@ export function CollectionsView() {
                     <Icon size={18} />
                   </div>
                   <h3 className="mt-3 font-serif text-base text-brown-700">{badge.title}</h3>
-                  <p className="mt-1 text-xs text-brown-500/80">{badge.description}</p>
+                  <p className="mt-1 text-xs text-[var(--ink-muted)]">{badge.description}</p>
                   <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-cream-200">
                     <div
                       className="h-full rounded-full bg-[var(--accent-main)]"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <p className="mt-1 text-[11px] text-brown-500/80">
+                  <p className="mt-1 font-metric text-[11px] text-[var(--ink-muted)]">
                     {badge.progress} / {badge.target}
                   </p>
                 </div>

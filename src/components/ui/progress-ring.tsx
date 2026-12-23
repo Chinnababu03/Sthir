@@ -17,7 +17,7 @@ export function ProgressRing({
   value,
   size = 64,
   strokeWidth = 6,
-  trackColor = '#ece0cd',
+  trackColor = 'color-mix(in srgb, var(--color-brown-400) 20%, transparent)',
   strokeColor = 'var(--accent-main)',
   label,
   className,

@@ -13,22 +13,22 @@ export function LifeBalanceWidget() {
       <div className="mt-2 h-56 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <RadarChart data={meta.lifeBalance} outerRadius="74%">
-            <PolarGrid stroke="#ece0cd" />
-            <PolarAngleAxis dataKey="area" tick={{ fill: '#6b5544', fontSize: 12 }} />
+            <PolarGrid stroke="var(--color-cream-300)" />
+            <PolarAngleAxis dataKey="area" tick={{ fill: 'var(--ink-muted)', fontSize: 12 }} />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#fdfbf7',
-                borderColor: '#ece0cd',
+                backgroundColor: 'var(--color-cream-50)',
+                borderColor: 'var(--color-cream-300)',
                 borderRadius: '14px',
                 fontSize: '12px',
-                color: '#4f3f33',
+                color: 'var(--color-brown-700)',
               }}
             />
             <Radar
               name="Balance"
               dataKey="value"
-              stroke="#7f9a6a"
-              fill="#9caf88"
+              stroke="var(--accent-main)"
+              fill="var(--accent-mid)"
               fillOpacity={0.45}
             />
           </RadarChart>

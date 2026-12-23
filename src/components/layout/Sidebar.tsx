@@ -15,6 +15,7 @@ import {
   Settings,
   ShoppingBasket,
   Sparkles,
+  X,
 } from 'lucide-react'
 import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
 import { calculateDayPillars, getLocalDateKey } from '@/lib/gamification'
@@ -51,6 +52,7 @@ interface SidebarProps {
   onToggleCollapse?: () => void
   onAfterNavigate?: () => void
   isDrawer?: boolean
+  onCloseDrawer?: () => void
 }
 
 export function Sidebar({
@@ -62,6 +64,7 @@ export function Sidebar({
   onToggleCollapse,
   onAfterNavigate,
   isDrawer = false,
+  onCloseDrawer,
 }: SidebarProps) {
   const { state, actions, meta } = useSanctuary()
   const { configured, user, signOut, leaveGuestMode } = useAuth()
@@ -115,6 +118,16 @@ export function Sidebar({
             <span className="font-metric rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-deep)]">
               Lv {meta.levelInfo.level}
             </span>
+          ) : null}
+          {isDrawer && onCloseDrawer ? (
+            <button
+              type="button"
+              onClick={onCloseDrawer}
+              aria-label="Close navigation menu"
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200/70 hover:text-brown-700 cursor-pointer"
+            >
+              <X size={18} />
+            </button>
           ) : null}
           {!isDrawer && onToggleCollapse ? (
             <button

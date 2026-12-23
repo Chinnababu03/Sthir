@@ -23,8 +23,8 @@ export function MeditationWidget() {
           value={meditation.completedToday ? 1 : 0.08}
           size={80}
           strokeWidth={6}
-          trackColor="#efeaf7"
-          strokeColor="#9683c2"
+          trackColor="color-mix(in srgb, var(--color-lavender-300) 24%, transparent)"
+          strokeColor="var(--color-lavender-400)"
           label="Meditation completion"
         />
         <span className="absolute text-sm font-medium text-brown-700">

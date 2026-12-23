@@ -12,28 +12,28 @@ export function SleepWidget() {
   const maxHours = Math.max(sleep.targetHours + 1, ...sleep.weekHours)
 
   return (
-    <div className="col-span-12 rounded-3xl bg-gradient-to-br from-lavender-900 to-lavender-950 p-6 text-cream-50 shadow-soft-lg sm:col-span-6 lg:col-span-5">
+    <div className="col-span-12 rounded-3xl border border-white/12 bg-gradient-to-br from-[#242138] to-[#171528] p-6 text-[#f6f3fc] shadow-soft-lg sm:col-span-6 lg:col-span-4">
       <div className="flex items-start justify-between">
         <div>
-          <h3 className="font-serif text-lg text-cream-50">Sleep</h3>
-          <p className="text-sm text-lavender-200/80">Last night</p>
+          <h3 className="font-serif text-lg text-[#f6f3fc]">Sleep</h3>
+          <p className="text-sm text-[#d7cee9]/80">Last night</p>
         </div>
         <MoonScene />
       </div>
 
       <div className="mt-1 flex items-end justify-between gap-4">
         <div>
-          <p className="font-metric text-4xl font-semibold text-cream-50">
+          <p className="font-metric text-4xl font-semibold text-[#f6f3fc]" aria-live="polite">
             {formatSleepDuration(sleep.lastNightHours)}
           </p>
-          <p className="text-sm text-lavender-200/75">Target: {sleep.targetHours}h</p>
+          <p className="text-sm text-[#d7cee9]/75">Target: {sleep.targetHours}h</p>
         </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             aria-label="Decrease sleep by 15 minutes"
             onClick={() => actions.setLastNightSleep(sleep.lastNightHours - 0.25)}
-            className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 text-cream-50 hover:bg-white/20 cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 text-[#f6f3fc] hover:bg-white/20 cursor-pointer"
           >
             <Minus size={14} />
           </button>
@@ -41,7 +41,7 @@ export function SleepWidget() {
             type="button"
             aria-label="Increase sleep by 15 minutes"
             onClick={() => actions.setLastNightSleep(sleep.lastNightHours + 0.25)}
-            className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 text-cream-50 hover:bg-white/20 cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 text-[#f6f3fc] hover:bg-white/20 cursor-pointer"
           >
             <Plus size={14} />
           </button>
@@ -63,12 +63,12 @@ export function SleepWidget() {
                 <div
                   className={cn(
                     'w-full rounded-lg transition-[height] duration-500 ease-out',
-                    i === 6 ? 'bg-peach-300' : hitTarget ? 'bg-lavender-200' : 'bg-lavender-300/75',
+                    i === 6 ? 'bg-[#e7b992]' : hitTarget ? 'bg-[#d7cee9]' : 'bg-[#b2a3d4]/75',
                   )}
                   style={{ height: `${heightPct}%` }}
                 />
               </div>
-              <span className="text-[11px] text-lavender-200/80">{day}</span>
+              <span className="text-[11px] text-[#d7cee9]/80">{day}</span>
             </div>
           )
         })}
