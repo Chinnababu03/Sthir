@@ -1,5 +1,5 @@
-import { AlertTriangle, Check, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { AlertTriangle, Check, Pencil, Plus, ScanBarcode, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Modal } from '@/components/ui/modal'
@@ -48,6 +48,71 @@ export function SkinHairView() {
   const [prodDose, setProdDose] = useState('1')
   const [prodStock, setProdStock] = useState('')
   const [prodRefillAt, setProdRefillAt] = useState('5')
+  const [scanOpen, setScanOpen] = useState(false)
+  const [scanError, setScanError] = useState<string | null>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+
+  useEffect(() => {
+    if (!scanOpen) return
+    let active = true
+    let stream: MediaStream | null = null
+    let rafId = 0
+
+    async function startCamera() {
+      setScanError(null)
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setScanError('Camera access is unavailable in this browser.')
+        return
+      }
+      const BarcodeDetectorCtor = (window as unknown as {
+        BarcodeDetector?: new () => { detect: (src: HTMLVideoElement) => Promise<{ rawValue?: string }[]> }
+      }).BarcodeDetector
+      if (!BarcodeDetectorCtor) {
+        setScanError('Barcode detection is not supported in this browser — enter product name manually.')
+        return
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        if (!active) {
+          stream.getTracks().forEach((t) => t.stop())
+          return
+        }
+        const video = videoRef.current
+        if (video) {
+          video.srcObject = stream
+          await video.play()
+          const detector = new BarcodeDetectorCtor()
+          const scanLoop = async () => {
+            if (!active || !videoRef.current) return
+            try {
+              const codes = await detector.detect(videoRef.current)
+              const code = codes[0]?.rawValue?.trim()
+              if (code) {
+                setProdNote((prev) => (prev ? `${prev} · Barcode ${code}` : `Barcode ${code}`))
+                if (!prodName.trim()) setProdName(`Product #${code.slice(-6)}`)
+                actions.notify('Barcode scanned', `Saved barcode ${code} locally.`, 'sage')
+                setScanOpen(false)
+                return
+              }
+            } catch {
+              // Ignore single-frame detection errors
+            }
+            rafId = requestAnimationFrame(() => void scanLoop())
+          }
+          rafId = requestAnimationFrame(() => void scanLoop())
+        }
+      } catch {
+        if (active) setScanError('Camera permission denied or no camera available.')
+      }
+    }
+
+    void startCamera()
+    return () => {
+      active = false
+      if (rafId) cancelAnimationFrame(rafId)
+      stream?.getTracks().forEach((t) => t.stop())
+    }
+  }, [actions, prodName, scanOpen])
 
   const week = getWeekRange(todayKey)
   const selectedDateKey = week.days[selectedWeekday] ?? todayKey
@@ -428,14 +493,25 @@ export function SkinHairView() {
             <Card className="h-fit rounded-2xl p-6 lg:col-span-4">
               <h2 className="font-serif text-lg font-medium text-brown-700">Add product</h2>
               <form onSubmit={handleAddProduct} className="mt-4 space-y-3">
-                <input
-                  required
-                  value={prodName}
-                  onChange={(e) => setProdName(e.target.value)}
-                  placeholder="e.g. Gentle Gel Cleanser"
-                  maxLength={80}
-                  className="h-10 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-3.5 text-sm text-brown-700"
-                />
+                <div className="flex gap-2">
+                  <input
+                    required
+                    value={prodName}
+                    onChange={(e) => setProdName(e.target.value)}
+                    placeholder="e.g. Gentle Gel Cleanser"
+                    maxLength={80}
+                    className="h-10 min-w-0 flex-1 rounded-xl border border-cream-300/80 bg-cream-50/75 px-3.5 text-sm text-brown-700"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setScanOpen(true)}
+                    aria-label="Scan product barcode"
+                    title="Scan barcode (saved locally)"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cream-300/80 bg-cream-50/75 text-brown-600 hover:bg-cream-200/70 hover:text-brown-700 cursor-pointer"
+                  >
+                    <ScanBarcode size={16} />
+                  </button>
+                </div>
                 <select
                   value={prodCat}
                   onChange={(e) => setProdCat(e.target.value)}
@@ -546,6 +622,31 @@ export function SkinHairView() {
           </div>
         </div>
       )}
+
+      {/* Local Barcode Scanner Modal */}
+      <Modal
+        open={scanOpen}
+        onClose={() => setScanOpen(false)}
+        title="Scan product barcode"
+        subtitle="Processed locally on your device — nothing is uploaded."
+      >
+        <div className="space-y-3">
+          {scanError ? (
+            <p className="rounded-xl bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+              {scanError}
+            </p>
+          ) : (
+            <div className="overflow-hidden rounded-2xl border border-cream-300/70 bg-black/80">
+              <video ref={videoRef} playsInline muted className="aspect-video w-full object-cover" />
+            </div>
+          )}
+          <div className="flex justify-end">
+            <Button variant="ghost" size="sm" onClick={() => setScanOpen(false)}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={Boolean(stepModalGroup)}

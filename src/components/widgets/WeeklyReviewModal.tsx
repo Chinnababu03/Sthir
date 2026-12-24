@@ -1,7 +1,8 @@
-import { AlertTriangle, Check, Droplet, Flame, Sparkles, Timer } from 'lucide-react'
+import { AlertTriangle, Check, Download, Droplet, Flame, Sparkles, Timer } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
+import { downloadPostcardPng, getWeeklyReflectionQuestion } from '@/lib/delight'
 import { getExpiringAlerts } from '@/lib/expiry'
 import { formatShortDate, getWeekRange } from '@/lib/format'
 import { getLocalDateKey } from '@/lib/gamification'
@@ -152,6 +153,23 @@ export function WeeklyReviewModal({ open, onClose }: WeeklyReviewModalProps) {
           </div>
         ) : null}
 
+        {/* Rotating Weekly Reflection Question & Weekly Theme */}
+        <div className="rounded-2xl border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10.5px] font-semibold uppercase tracking-wide text-[var(--pill-active-fg)]">
+              Weekly reflection prompt
+            </span>
+            {state.settings.weeklyWord ? (
+              <span className="rounded-full bg-cream-50/70 px-2 py-0.5 text-[10px] font-semibold text-brown-700">
+                Theme: {state.settings.weeklyWord}
+              </span>
+            ) : null}
+          </div>
+          <p className="font-journal mt-1.5 text-sm italic text-brown-700">
+            “{getWeeklyReflectionQuestion(week.startKey)}”
+          </p>
+        </div>
+
         {/* Top 3 Priorities for the Week */}
         <div className="space-y-2">
           <p className="text-xs font-semibold text-brown-700">Top 3 priorities for this week</p>
@@ -171,13 +189,38 @@ export function WeeklyReviewModal({ open, onClose }: WeeklyReviewModalProps) {
           ))}
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Close
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <Button
+            variant="soft"
+            size="sm"
+            onClick={() => {
+              const isDark = state.settings.theme === 'twilight' || state.settings.theme === 'forest'
+              downloadPostcardPng({
+                eyebrow: `Sunday Reset · ${formatShortDate(week.startKey)} – ${formatShortDate(week.endKey)}`,
+                title: state.settings.weeklyWord ? `Week of ${state.settings.weeklyWord}` : 'My Calm Week',
+                subtitle: getWeeklyReflectionQuestion(week.startKey).slice(0, 52),
+                stats: [
+                  { label: 'Habits checked', value: String(stats.habitChecks) },
+                  { label: 'Best streak', value: `${stats.bestStreak}d` },
+                  { label: 'Avg water', value: `${stats.avgWater} gl` },
+                  { label: 'Focus today', value: `${focus.todayMinutes}m` },
+                ],
+                dark: isDark,
+                filename: `sthir-weekly-postcard-${week.startKey}.png`,
+              })
+              actions.notify('Weekly postcard saved', 'PNG downloaded to your device.', 'sage')
+            }}
+          >
+            <Download size={13} /> Postcard PNG
           </Button>
-          <Button size="sm" onClick={handleSavePriorities}>
-            Save priorities
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              Close
+            </Button>
+            <Button size="sm" onClick={handleSavePriorities}>
+              Save priorities
+            </Button>
+          </div>
         </div>
       </div>
     </Modal>

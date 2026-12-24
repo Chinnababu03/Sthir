@@ -43,7 +43,7 @@ describe('validation & security guards', () => {
     expect(validated).not.toBeNull()
     expect(({} as { polluted?: boolean }).polluted).toBeUndefined()
     expect(validated!.xp).toBe(0)
-    expect(validated!.hydration).toBe(20)
+    expect(validated!.hydration).toBe(40)
     expect(validated!.mood).toBe(empty.mood)
     expect(Object.prototype.hasOwnProperty.call(validated!.dayFocus, '__proto__')).toBe(false)
     expect(validated!.dayFocus['2026-12-22']).toBe('Focus')

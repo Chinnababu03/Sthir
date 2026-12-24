@@ -7,6 +7,7 @@ export type RouteId =
   | 'notebook'
   | 'money'
   | 'growth'
+  | 'unwind'
   | 'settings'
 
 export type VantaEffectId = 'fog' | 'clouds' | 'waves' | 'off'
@@ -40,7 +41,65 @@ export type HabitIcon =
 
 export type SkyMode = 'auto' | 'sunrise' | 'midday' | 'dusk'
 
-export type AccentPalette = 'sage' | 'lavender' | 'peach'
+export type AccentPalette = 'sage' | 'lavender' | 'peach' | 'blue' | 'teal' | 'orange' | 'pink'
+
+export type WallpaperPreset = 'aurora' | 'dune' | 'ocean' | 'forest'
+
+export type GreetingTone = 'gentle' | 'cheerful' | 'minimal'
+
+export type CairnSkin = 'classic' | 'jade' | 'amber' | 'moonstone'
+
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack'
+
+export interface BodyMetricEntry {
+  id: string
+  date: string // YYYY-MM-DD
+  weightKg?: number
+  waistCm?: number
+  restingHr?: number
+}
+
+export interface MealLogEntry {
+  id: string
+  date: string // YYYY-MM-DD
+  slot: MealSlot
+  note: string
+  protein: boolean
+}
+
+export interface PomodoroPlant {
+  id: string
+  date: string // YYYY-MM-DD
+  minutes: number
+  status: 'bloomed' | 'wilted'
+}
+
+export interface DetoxSession {
+  id: string
+  date: string // YYYY-MM-DD
+  minutes: number
+}
+
+export interface TripPackingItem {
+  id: string
+  label: string
+  packed: boolean
+}
+
+export interface TripModeState {
+  active: boolean
+  title: string
+  startDate?: string
+  endDate?: string
+  packing: TripPackingItem[]
+}
+
+export interface CycleLogEntry {
+  date: string // YYYY-MM-DD
+  flow?: 'light' | 'medium' | 'heavy'
+  symptoms: string[]
+  note?: string
+}
 
 export type AppearanceMode = 'light' | 'dark' | 'auto'
 
@@ -60,7 +119,7 @@ export type SurfaceStyle = 'frost' | 'paper'
 export type GroceryCategory =
   | 'Vegetables & Fruits'
   | 'Dairy & Fresh'
-  | 'Pantry & Staples'
+  | 'Staples & Pulses'
   | 'Household'
   | 'Snacks'
 
@@ -82,6 +141,12 @@ export interface Habit {
   completedDates: string[]
   streak: number
   xpReward: number
+  /** Optional custom emoji override for habit icon. */
+  emoji?: string
+  /** Optional habit stacking trigger (e.g. "After morning skincare"). */
+  stackAfter?: string
+  /** Optional 24h HH:mm time slot so habit auto-appears in Today's schedule. */
+  timeSlot?: string
 }
 
 export interface ScheduleItem {
@@ -107,6 +172,7 @@ export interface ReminderItem {
   title: string
   note?: string
   dueDate?: string // YYYY-MM-DD
+  snoozedUntil?: string // ISO timestamp or YYYY-MM-DD
   recurrence?: RecurrenceRule
   recurrenceEnd?: string // YYYY-MM-DD
   skipDates?: string[]
@@ -198,6 +264,7 @@ export interface BookEntry {
   title: string
   author: string
   coverColor: string
+  coverUrl?: string
   progress: number
   currentPage: number
   totalPages: number
@@ -324,6 +391,17 @@ export interface UserSettings {
   name: string
   skyMode: SkyMode
   accent: AccentPalette
+  wallpaper: WallpaperPreset
+  greetingTone: GreetingTone
+  cairnSkin: CairnSkin
+  cairnName: string
+  weeklyWord: string
+  bottleSizeMl: number
+  hapticsEnabled: boolean
+  cycleTrackingEnabled: boolean
+  dailyReadingPageGoal: number
+  todayWidgetOrder: string[]
+  hiddenTodayWidgets: string[]
   theme: ThemeId
   appearance: AppearanceMode
   fontStyle: FontStyle
@@ -387,6 +465,16 @@ export interface SanctuaryState {
   savingsTarget: number
   consistencyData: number[]
   activityLog: ActivityEvent[]
+  gracePassesUsed: string[] // YYYY-MM-DD dates auto-protected (max 2/week)
+  savedQuotes: string[]
+  tinyQuestDoneDates: string[] // YYYY-MM-DD
+  rouletteHistory: Record<string, string> // YYYY-MM-DD -> prompt
+  pomodoroGarden: PomodoroPlant[]
+  bodyMetrics: BodyMetricEntry[]
+  mealLogs: MealLogEntry[]
+  detoxSessions: DetoxSession[]
+  tripMode: TripModeState
+  cycleLogs: CycleLogEntry[]
   settings: UserSettings
 }
 
@@ -395,6 +483,8 @@ export interface ToastMessage {
   title: string
   description?: string
   tone: 'sage' | 'lavender' | 'peach' | 'neutral'
+  undoLabel?: string
+  onUndo?: () => void
 }
 
 export interface LevelUpEvent {

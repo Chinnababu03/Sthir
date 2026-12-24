@@ -1,4 +1,5 @@
 import { SegmentedPill } from '@/components/ui/segmented-pill'
+import { GrowthExtras } from '@/components/widgets/GrowthExtras'
 import type { GrowthTab } from '@/types'
 import { CollectionsView } from './CollectionsView'
 import { HistoryView } from './HistoryView'
@@ -31,7 +32,10 @@ export function GrowthView({ activeTab, onTabChange }: GrowthViewProps) {
       {activeTab === 'rules' ? (
         <RulesView />
       ) : activeTab === 'forest' ? (
-        <CollectionsView />
+        <div className="space-y-5">
+          <GrowthExtras />
+          <CollectionsView />
+        </div>
       ) : (
         <HistoryView />
       )}

@@ -64,7 +64,7 @@ describe('expiry status, PAO & alerts', () => {
       { id: '1', label: 'Paneer', category: 'Dairy & Fresh', checked: false, expiryDate: '2026-12-26' },
       { id: '2', label: 'Milk', category: 'Dairy & Fresh', checked: true, expiryDate: '2026-12-20' },
       { id: '3', label: 'Curd', category: 'Dairy & Fresh', checked: true, inPantry: true, expiryDate: '2026-12-25' },
-      { id: '4', label: 'Rice', category: 'Pantry & Staples', checked: false, expiryDate: '2027-06-01' },
+      { id: '4', label: 'Rice', category: 'Staples & Pulses', checked: false, expiryDate: '2027-06-01' },
     ]
     state.skinHair.products = [
       { id: 'p1', name: 'Vitamin C Serum', category: 'Skincare', openedDate: '2026-06-20', paoMonths: 6 },

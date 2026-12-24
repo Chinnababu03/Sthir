@@ -6,6 +6,8 @@ import {
   Home,
   IndianRupee,
   Keyboard,
+  Mic,
+  MicOff,
   Moon,
   NotebookText,
   PanelLeft,
@@ -15,6 +17,7 @@ import {
   ShoppingBasket,
   Sparkles,
   Sun,
+  Wind,
   Zap,
 } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -62,9 +65,56 @@ export function CommandPalette({
   const { pause, resume } = useLenisControl()
   const [query, setQuery] = useState('')
   const [activeIdx, setActiveIdx] = useState(0)
+  const [listening, setListening] = useState(false)
   const panelRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const listboxId = useId()
+
+  const speechSupported =
+    typeof window !== 'undefined' &&
+    ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)
+
+  function toggleVoiceCapture() {
+    if (!speechSupported || listening) return
+    type RecognitionInstance = {
+      lang: string
+      interimResults: boolean
+      maxAlternatives: number
+      onresult: ((ev: { results: { [k: number]: { [k: number]: { transcript?: string } } } }) => void) | null
+      onerror: (() => void) | null
+      onend: (() => void) | null
+      start: () => void
+    }
+    const w = window as unknown as {
+      SpeechRecognition?: new () => RecognitionInstance
+      webkitSpeechRecognition?: new () => RecognitionInstance
+    }
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition
+    if (!Ctor) return
+    try {
+      const rec = new Ctor()
+      rec.lang = 'en-IN'
+      rec.interimResults = false
+      rec.maxAlternatives = 1
+      setListening(true)
+      rec.onresult = (ev) => {
+        const transcript = ev.results?.[0]?.[0]?.transcript?.trim()
+        if (transcript) {
+          // Normalize spoken "200 rupees auto" -> "₹200 auto" for quick-capture parser
+          const normalized = transcript
+            .replace(/^log\s+/i, '')
+            .replace(/(\d+)\s*(?:rupees|rs\.?|inr)\b/i, '₹$1')
+          setQuery(normalized)
+          setActiveIdx(0)
+        }
+      }
+      rec.onerror = () => setListening(false)
+      rec.onend = () => setListening(false)
+      rec.start()
+    } catch {
+      setListening(false)
+    }
+  }
 
   const commands = useMemo<CommandItem[]>(() => {
     const nav: CommandItem[] = [
@@ -76,6 +126,7 @@ export function CommandPalette({
       { id: 'nav-notebook', group: 'Navigate', label: 'Notebook', hint: '⌥6', icon: NotebookText, action: () => onNavigate('notebook') },
       { id: 'nav-money', group: 'Navigate', label: 'Money', hint: '⌥7', icon: IndianRupee, action: () => onNavigate('money') },
       { id: 'nav-growth', group: 'Navigate', label: 'Growth', hint: '⌥8', icon: Sparkles, action: () => onNavigate('growth') },
+      { id: 'nav-unwind', group: 'Navigate', label: 'Unwind', hint: 'Calm & play', icon: Wind, action: () => onNavigate('unwind') },
       { id: 'nav-settings', group: 'Navigate', label: 'Settings', hint: 'Themes & sync', icon: Settings, action: () => onNavigate('settings') },
     ]
 
@@ -340,6 +391,22 @@ export function CommandPalette({
             aria-label="Search commands"
             className="w-full bg-transparent text-sm text-brown-700 placeholder:text-[var(--ink-muted)] focus-visible:ring-0 focus-visible:ring-offset-0"
           />
+          {speechSupported ? (
+            <button
+              type="button"
+              onClick={toggleVoiceCapture}
+              aria-label={listening ? 'Listening for voice capture' : 'Voice capture'}
+              title={listening ? 'Listening…' : 'Speak a quick log (e.g. "log 200 rupees auto")'}
+              className={cn(
+                'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer',
+                listening
+                  ? 'bg-rose-500/20 text-rose-500 animate-pulse'
+                  : 'text-[var(--ink-muted)] hover:bg-cream-200/70 hover:text-brown-700',
+              )}
+            >
+              {listening ? <MicOff size={14} /> : <Mic size={14} />}
+            </button>
+          ) : null}
           <kbd className="rounded-lg border border-cream-300/80 bg-cream-50/70 px-1.5 py-0.5 font-sans text-[10px] font-medium text-[var(--ink-muted)]">
             Esc
           </kbd>

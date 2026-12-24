@@ -782,3 +782,311 @@
     }
   }
 }
+
+/* ============================================================================
+   Apple System Accent Colors & Frost Wallpaper Presets (zero extra libraries)
+   ============================================================================ */
+
+:root[data-accent='blue'] {
+  --accent-main: #007aff;
+  --accent-mid: #5ac8fa;
+  --accent-deep: #0058c4;
+  --accent-soft: rgba(0, 122, 255, 0.14);
+  --pill-active-bg: rgba(0, 122, 255, 0.16);
+  --pill-active-fg: #0058c4;
+  --pill-active-border: rgba(0, 122, 255, 0.32);
+}
+:root[data-theme='twilight'][data-accent='blue'] {
+  --accent-main: #0a84ff;
+  --accent-deep: #64b5ff;
+  --pill-active-bg: rgba(10, 132, 255, 0.22);
+  --pill-active-fg: #8ac4ff;
+  --pill-active-border: rgba(10, 132, 255, 0.42);
+}
+
+:root[data-accent='teal'] {
+  --accent-main: #0d9488;
+  --accent-mid: #30b0c7;
+  --accent-deep: #0f766e;
+  --accent-soft: rgba(48, 176, 199, 0.16);
+  --pill-active-bg: rgba(48, 176, 199, 0.18);
+  --pill-active-fg: #0f766e;
+  --pill-active-border: rgba(48, 176, 199, 0.36);
+}
+:root[data-theme='twilight'][data-accent='teal'] {
+  --accent-main: #40c8e0;
+  --accent-deep: #7de0f2;
+  --pill-active-bg: rgba(64, 200, 224, 0.2);
+  --pill-active-fg: #8ce5f5;
+  --pill-active-border: rgba(64, 200, 224, 0.4);
+}
+
+:root[data-accent='orange'] {
+  --accent-main: #ff9500;
+  --accent-mid: #ffb84d;
+  --accent-deep: #c96a00;
+  --accent-soft: rgba(255, 149, 0, 0.15);
+  --pill-active-bg: rgba(255, 149, 0, 0.17);
+  --pill-active-fg: #b85d00;
+  --pill-active-border: rgba(255, 149, 0, 0.36);
+}
+:root[data-theme='twilight'][data-accent='orange'] {
+  --accent-main: #ff9f0a;
+  --accent-deep: #ffc466;
+  --pill-active-bg: rgba(255, 159, 10, 0.2);
+  --pill-active-fg: #ffca75;
+  --pill-active-border: rgba(255, 159, 10, 0.4);
+}
+
+:root[data-accent='pink'] {
+  --accent-main: #ff2d55;
+  --accent-mid: #ff6b8a;
+  --accent-deep: #c9183e;
+  --accent-soft: rgba(255, 45, 85, 0.14);
+  --pill-active-bg: rgba(255, 45, 85, 0.16);
+  --pill-active-fg: #c9183e;
+  --pill-active-border: rgba(255, 45, 85, 0.34);
+}
+:root[data-theme='twilight'][data-accent='pink'] {
+  --accent-main: #ff375f;
+  --accent-deep: #ff859d;
+  --pill-active-bg: rgba(255, 55, 95, 0.22);
+  --pill-active-fg: #ff94aa;
+  --pill-active-border: rgba(255, 55, 95, 0.42);
+}
+
+/* 4 Pure-CSS Wallpaper Presets */
+:root[data-wallpaper='dune'] {
+  --frost-orb-1: rgba(255, 168, 92, 0.44);
+  --frost-orb-2: rgba(235, 122, 96, 0.36);
+  --frost-orb-3: rgba(245, 200, 128, 0.42);
+  --frost-orb-4: rgba(196, 134, 104, 0.34);
+}
+:root[data-wallpaper='ocean'] {
+  --frost-orb-1: rgba(0, 136, 255, 0.48);
+  --frost-orb-2: rgba(48, 200, 224, 0.42);
+  --frost-orb-3: rgba(78, 122, 245, 0.38);
+  --frost-orb-4: rgba(45, 212, 191, 0.36);
+}
+:root[data-wallpaper='forest'] {
+  --frost-orb-1: rgba(52, 199, 89, 0.38);
+  --frost-orb-2: rgba(48, 176, 199, 0.32);
+  --frost-orb-3: rgba(142, 196, 114, 0.36);
+  --frost-orb-4: rgba(34, 139, 98, 0.34);
+}
+
+/* ============================================================================
+   Delight Micro-Interaction Keyframes (GPU compositor-only)
+   ============================================================================ */
+
+@keyframes waterWaveDrift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-60px, 0, 0);
+  }
+}
+
+.water-wave-path {
+  animation: waterWaveDrift 3.8s linear infinite;
+}
+
+.water-wave-path-slow {
+  animation: waterWaveDrift 5.6s linear infinite reverse;
+}
+
+@keyframes waterGoalRipple {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+.water-goal-ripple {
+  animation: waterGoalRipple 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes waterBubbleRise {
+  0% {
+    transform: translate3d(0, 14px, 0) scale(0.7);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(3px, -42px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.water-bubble {
+  animation: waterBubbleRise 2.8s ease-in infinite;
+}
+
+@keyframes waterSplashPop {
+  0% {
+    transform: translate3d(-50%, 10px, 0) scale(0.5);
+    opacity: 0.95;
+  }
+  65% {
+    transform: translate3d(-50%, -8px, 0) scale(1.15);
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate3d(-50%, -14px, 0) scale(1.25);
+    opacity: 0;
+  }
+}
+
+.water-splash-burst {
+  animation: waterSplashPop 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes zenRippleExpand {
+  0% {
+    transform: translate(-50%, -50%) scale(0.15);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(3.2);
+    opacity: 0;
+  }
+}
+
+.zen-ripple-ring {
+  animation: zenRippleExpand 1.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bookSheenSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.7;
+  }
+  75% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateX(220%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.book-sheen-sweep {
+  animation: bookSheenSweep 1.9s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+}
+
+@keyframes bookCountdownBar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.book-countdown-bar {
+  transform-origin: left center;
+  animation: bookCountdownBar 2.4s linear forwards;
+}
+
+.ink-tick-checked {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ink-tick-unchecked {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  transition: stroke-dashoffset 180ms ease;
+}
+
+@keyframes focusBreathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.035);
+    opacity: 1;
+  }
+}
+
+.focus-ring-breathe {
+  animation: focusBreathe 4.2s ease-in-out infinite;
+}
+
+@keyframes cairnStoneSettle {
+  0% {
+    transform: translate3d(0, -10px, 0);
+  }
+  65% {
+    transform: translate3d(0, 2px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.cairn-stone-settled {
+  animation: cairnStoneSettle 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cairnHaloPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+.cairn-complete-halo {
+  animation: cairnHaloPulse 3.6s ease-in-out infinite;
+}
+
+@keyframes levelBloomAura {
+  0% {
+    transform: translateX(-50%) scale(0.75);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(-50%) scale(1.1);
+    opacity: 1;
+  }
+}
+
+.level-bloom-aura {
+  background: radial-gradient(circle, var(--accent-soft) 0%, transparent 70%);
+  animation: levelBloomAura 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes moodWashPulse {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.mood-wash-overlay {
+  animation: moodWashPulse 3.6s ease-out forwards;
+}

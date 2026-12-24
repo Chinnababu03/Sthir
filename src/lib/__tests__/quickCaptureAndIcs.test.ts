@@ -27,7 +27,7 @@ describe('quick capture parser', () => {
       kind: 'grocery',
       label: 'Paneer',
       expiryDate: '2026-12-29',
-      category: 'Pantry & Staples',
+      category: 'Staples & Pulses',
     })
   })
 

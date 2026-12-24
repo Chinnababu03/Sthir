@@ -52,6 +52,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
           const today = getLocalDateKey()
           queueMicrotask(() => {
             actions.recordFocusSession(today, minutes)
+            actions.recordPomodoroPlant(minutes, 'bloomed')
             if (state.settings.soundEnabled) playGentleChime()
             actions.notify(
               'Focus session complete',
@@ -85,9 +86,13 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const reset = useCallback(() => {
+    const elapsed = minutes * 60 - secondsLeft
+    if (elapsed >= 120) {
+      actions.recordPomodoroPlant(Math.round(elapsed / 60), 'wilted')
+    }
     setRunning(false)
     setSecondsLeft(minutes * 60)
-  }, [minutes])
+  }, [actions, minutes, secondsLeft])
 
   const value = useMemo<FocusContextValue>(() => {
     const totalSeconds = minutes * 60

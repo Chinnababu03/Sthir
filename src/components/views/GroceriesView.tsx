@@ -1,10 +1,17 @@
-import { AlertTriangle, Check, PackagePlus, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { AlertTriangle, Check, ClipboardPaste, PackagePlus, Plus, RotateCcw, Share2, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Modal } from '@/components/ui/modal'
 import { SegmentedPill } from '@/components/ui/segmented-pill'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
 import { useToday } from '@/hooks/useToday'
+import {
+  decodeSharedGroceries,
+  encodeSharedGroceries,
+  parseReceiptText,
+  suggestGroceryDefaults,
+} from '@/lib/delight'
 import { getExpiryStatus, GROCERY_EXPIRY_WARN_DAYS } from '@/lib/expiry'
 import { formatFullDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -26,6 +33,51 @@ export function GroceriesView() {
   const [quantity, setQuantity] = useState('')
   const [category, setCategory] = useState<GroceryCategory>('Vegetables & Fruits')
   const [expiryDate, setExpiryDate] = useState('')
+  const [receiptOpen, setReceiptOpen] = useState(false)
+  const [receiptText, setReceiptText] = useState('')
+
+  const expirySuggestion = useMemo(
+    () => suggestGroceryDefaults(label, todayKey),
+    [label, todayKey],
+  )
+
+  // Read-only shared grocery list when opened via #/groceries?shared=...
+  const sharedItems = useMemo(() => {
+    const hash = typeof window !== 'undefined' ? window.location.hash : ''
+    const idx = hash.indexOf('?shared=')
+    if (idx === -1) return null
+    return decodeSharedGroceries(hash.slice(idx + 8))
+  }, [])
+
+  const parsedReceipt = useMemo(
+    () => (receiptText.trim() ? parseReceiptText(receiptText, todayKey) : []),
+    [receiptText, todayKey],
+  )
+
+  function handleImportReceipt() {
+    if (parsedReceipt.length === 0) return
+    for (const it of parsedReceipt) {
+      actions.addGrocery({
+        label: it.label,
+        quantity: it.quantity,
+        category: it.category,
+        expiryDate: it.expiryDate,
+        inPantry: true,
+      })
+    }
+    actions.notify('Pantry updated', `Added ${parsedReceipt.length} items with expiry defaults.`, 'sage')
+    setReceiptText('')
+    setReceiptOpen(false)
+    setTab('pantry')
+  }
+
+  function handleShareList() {
+    const token = encodeSharedGroceries(state.groceries)
+    const url = `${window.location.origin}/#/groceries?shared=${token}`
+    void navigator.clipboard?.writeText(url).then(() => {
+      actions.notify('Read-only link copied', 'Share with household — view-only, nothing leaves your device.', 'sage')
+    })
+  }
 
   const scoped = useMemo(
     () => state.groceries.filter((g) => (tab === 'pantry' ? Boolean(g.inPantry) : !g.inPantry)),
@@ -76,7 +128,6 @@ export function GroceriesView() {
       <div data-motion="reveal">
         <PageHeader
           title="Groceries & Pantry"
-          subtitle="Shop calmly, move bought items to Pantry, and track freshness."
           action={
             <div className="flex flex-wrap items-center gap-2">
               <SegmentedPill
@@ -89,6 +140,25 @@ export function GroceriesView() {
                   { id: 'pantry', label: `Pantry (${pantryCount})` },
                 ]}
               />
+              <button
+                type="button"
+                onClick={() => setReceiptOpen(true)}
+                className="glass-chrome inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-brown-700 hover:bg-cream-50 cursor-pointer"
+              >
+                <ClipboardPaste size={13} />
+                <span>Paste receipt</span>
+              </button>
+              {shoppingCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={handleShareList}
+                  title="Copy read-only share link for household"
+                  className="glass-chrome inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-brown-700 hover:bg-cream-50 cursor-pointer"
+                >
+                  <Share2 size={13} />
+                  <span className="hidden sm:inline">Share list</span>
+                </button>
+              ) : null}
               {tab === 'list' && checkedCount > 0 ? (
                 <button
                   type="button"
@@ -104,6 +174,37 @@ export function GroceriesView() {
           }
         />
       </div>
+
+      {/* Read-only shared household list banner */}
+      {sharedItems && sharedItems.length > 0 ? (
+        <Card className="space-y-2 border border-[var(--pill-active-border)] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-brown-700">
+              Shared grocery list (read-only · {sharedItems.length} items)
+            </p>
+            <Button
+              size="sm"
+              variant="soft"
+              onClick={() => {
+                window.location.hash = '#/groceries'
+                window.location.reload()
+              }}
+            >
+              Close shared view
+            </Button>
+          </div>
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {sharedItems.map((it, idx) => (
+              <div key={idx} className="flex items-center justify-between rounded-xl bg-cream-200/50 px-3 py-1.5 text-xs">
+                <span className={it.checked ? 'line-through text-[var(--ink-muted)]' : 'text-brown-700'}>
+                  {it.label} {it.quantity ? `· ${it.quantity}` : ''}
+                </span>
+                <span className="text-[10px] text-[var(--ink-muted)]">{it.category}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       {/* Proactive Expiry Alert Banner */}
       {expiringItems.length > 0 ? (
@@ -282,6 +383,18 @@ export function GroceriesView() {
               maxLength={80}
               className="h-10 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-3.5 text-sm text-brown-700"
             />
+            {expirySuggestion && !expiryDate ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setExpiryDate(expirySuggestion.expiryDate)
+                  setCategory(expirySuggestion.category)
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-medium text-[var(--accent-deep)] hover:opacity-85 cursor-pointer"
+              >
+                Use {expirySuggestion.days}d default ({formatFullDate(expirySuggestion.expiryDate)})
+              </button>
+            ) : null}
             <input
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
@@ -316,6 +429,46 @@ export function GroceriesView() {
           </form>
         </Card>
       </div>
+
+      {/* Paste Receipt Text -> Pantry Parser Modal */}
+      <Modal
+        open={receiptOpen}
+        onClose={() => setReceiptOpen(false)}
+        title="Pantry from receipt text"
+        subtitle="Paste a Blinkit, Zepto, Instamart, or WhatsApp grocery list — we detect quantities and default expiries."
+      >
+        <div className="space-y-3">
+          <textarea
+            rows={5}
+            value={receiptText}
+            onChange={(e) => setReceiptText(e.target.value)}
+            placeholder={'Amul Milk 1L ₹68\nFresh Paneer 200g ₹95\nCoriander bunch ₹20'}
+            className="w-full rounded-2xl border border-cream-300/80 bg-cream-50/80 p-3 text-xs text-brown-700"
+          />
+          {parsedReceipt.length > 0 ? (
+            <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl bg-cream-200/45 p-2.5 text-xs">
+              {parsedReceipt.map((p, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-2">
+                  <span className="truncate font-medium text-brown-700">
+                    {p.label} {p.quantity ? `(${p.quantity})` : ''}
+                  </span>
+                  <span className="shrink-0 text-[10.5px] text-[var(--ink-muted)]">
+                    {p.expiryDate ? `exp ${p.expiryDate}` : p.category}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setReceiptOpen(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" disabled={parsedReceipt.length === 0} onClick={handleImportReceipt}>
+              Add {parsedReceipt.length} to Pantry
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

@@ -6,10 +6,12 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Droplet,
   Flame,
   LayoutTemplate,
   Pencil,
+  Play,
   Plus,
   Snowflake,
   Sparkles,
@@ -19,11 +21,17 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InkCheckbox } from '@/components/ui/ink-checkbox'
 import { Modal } from '@/components/ui/modal'
 import { ProgressRing } from '@/components/ui/progress-ring'
+import { WaterGlass } from '@/components/ui/water-glass'
 import { FocusTimerCard } from '@/components/widgets/FocusTimerCard'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
 import { useToday } from '@/hooks/useToday'
+import {
+  formatGreetingByTone,
+  getSeasonalGreeting,
+} from '@/lib/delight'
 import { getExpiringAlerts } from '@/lib/expiry'
 import { getRefillAlerts } from '@/lib/recurrence'
 
@@ -34,6 +42,9 @@ const MonthlyReviewModal = lazy(() =>
   import('@/components/widgets/MonthlyReviewModal').then((m) => ({
     default: m.MonthlyReviewModal,
   })),
+)
+const OneThingModal = lazy(() =>
+  import('@/components/widgets/OneThingModal').then((m) => ({ default: m.OneThingModal })),
 )
 import { prefersReducedMotion } from '@/lib/motion'
 import {
@@ -93,6 +104,21 @@ export function TodayView({ onNavigate }: TodayViewProps) {
   const [remRecurrence, setRemRecurrence] = useState<RecurrenceRule>('none')
 
   const [habitOpen, setHabitOpen] = useState(false)
+  const [oneThingOpen, setOneThingOpen] = useState(false)
+  const [moodWash, setMoodWash] = useState<MoodOption | null>(null)
+  const moodWashTimerRef = useRef<number | null>(null)
+
+  const triggerMoodWash = (m: MoodOption) => {
+    setMoodWash(m)
+    if (moodWashTimerRef.current) window.clearTimeout(moodWashTimerRef.current)
+    moodWashTimerRef.current = window.setTimeout(() => setMoodWash(null), 3600)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (moodWashTimerRef.current) window.clearTimeout(moodWashTimerRef.current)
+    }
+  }, [])
   const [habLabel, setHabLabel] = useState('')
 
   const [editingFocus, setEditingFocus] = useState(false)
@@ -168,9 +194,34 @@ export function TodayView({ onNavigate }: TodayViewProps) {
 
   const focusText =
     state.dayFocus[selectedDate] ?? (isToday ? state.settings.dailyIntention : '')
-  const headline = state.settings.name.trim()
-    ? `${meta.timeContext.greeting}, ${state.settings.name.trim()}`
-    : meta.timeContext.greeting
+  const headline = formatGreetingByTone(
+    meta.timeContext.greeting,
+    state.settings.name,
+    state.settings.greetingTone ?? 'gentle',
+  )
+  const seasonalBanner = useMemo(() => getSeasonalGreeting(selectedDate), [selectedDate])
+
+  // 7-day rolling average progress (progress that survives a single rough day)
+  const sevenDayAvgPct = useMemo(() => {
+    const recent = state.consistencyData.slice(-7)
+    if (recent.length === 0) return 0
+    const avg = recent.reduce((acc, v) => acc + v, 0) / recent.length
+    return Math.round(avg * 100)
+  }, [state.consistencyData])
+
+  // Rare hidden crown stone unlocked on 7+ day streak or day 7 of month
+  const rareStone = useMemo(() => {
+    const maxStreak = state.habits.reduce((m, h) => Math.max(m, h.streak), 0)
+    if (maxStreak >= 30) return 'moon' as const
+    if (maxStreak >= 14) return 'amber' as const
+    if (maxStreak >= 7 || selectedDate.endsWith('-07')) return 'jade' as const
+    return null
+  }, [selectedDate, state.habits])
+
+  // Smart 3 PM gentle water nudge (only if afternoon and <50% water target)
+  const [nowHour] = useState(() => new Date().getHours())
+  const showWaterNudge =
+    isToday && nowHour >= 15 && nowHour < 20 && waterCount < Math.ceil(state.hydrationTarget * 0.5)
 
   // Scoped Cairn hero stone drop-in settle (never touches size="sm" sidebar/mobile logo)
   useLayoutEffect(() => {
@@ -375,10 +426,28 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                 <Calendar size={11} />
                 <span>Monthly</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setOneThingOpen(true)}
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--pill-active-bg)] border border-[var(--pill-active-border)] px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--pill-active-fg)] transition-transform active:scale-95 cursor-pointer"
+              >
+                <Play size={10} />
+                <span>Start my day</span>
+              </button>
+              {state.settings.weeklyWord ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-cream-200/75 px-2.5 py-0.5 text-[10.5px] font-medium text-brown-700">
+                  Theme: {state.settings.weeklyWord}
+                </span>
+              ) : null}
             </p>
             <h1 className="font-serif text-3xl font-medium tracking-tight text-brown-700 sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
               {headline}
             </h1>
+            {seasonalBanner ? (
+              <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                <span aria-hidden="true">{seasonalBanner.glyph}</span> {seasonalBanner.label} · {seasonalBanner.line}
+              </p>
+            ) : null}
 
             {editingFocus ? (
               <form onSubmit={handleSaveFocus} className="mt-3 flex max-w-md items-center gap-2">
@@ -415,26 +484,77 @@ export function TodayView({ onNavigate }: TodayViewProps) {
             )}
           </div>
 
+          {/* Mood colour wash subtle overlay */}
+          {moodWash ? (
+            <div
+              aria-hidden="true"
+              className="mood-wash-overlay pointer-events-none absolute inset-0 rounded-[inherit]"
+              style={{
+                background:
+                  moodWash === 'great'
+                    ? 'radial-gradient(circle at 25% 30%, rgba(48, 209, 88, 0.2), transparent 65%)'
+                    : moodWash === 'good'
+                      ? 'radial-gradient(circle at 25% 30%, rgba(10, 132, 255, 0.2), transparent 65%)'
+                      : moodWash === 'okay'
+                        ? 'radial-gradient(circle at 25% 30%, rgba(90, 200, 250, 0.16), transparent 65%)'
+                        : moodWash === 'low'
+                          ? 'radial-gradient(circle at 25% 30%, rgba(175, 130, 255, 0.2), transparent 65%)'
+                          : 'radial-gradient(circle at 25% 30%, rgba(255, 159, 10, 0.18), transparent 65%)',
+              }}
+            />
+          ) : null}
+
           {/* Center Cairn Illustration (parallax wrapper separate from float SVG) */}
           <div ref={cairnParallaxRef} className="mx-auto md:mx-0">
             <CairnIllustration
               pillars={daySummary.pillars}
               highlightedPillar={highlightedPillar}
+              skin={state.settings.cairnSkin ?? 'classic'}
+              rareStone={rareStone}
+              onRareTap={() =>
+                actions.notify(
+                  'Rare stone shimmer',
+                  `A ${rareStone} stone rests atop ${state.settings.cairnName || 'your Cairn'} for steady consistency.`,
+                  'lavender',
+                )
+              }
             />
           </div>
 
-          {/* Right Completion % & 4-pillar interactive dot legend */}
+          {/* Right Completion % + 7-day average ring & 4-pillar interactive dot legend */}
           <div className="flex w-full items-center justify-between gap-6 md:w-auto md:flex-col md:items-start md:gap-2.5">
-            <div aria-live="polite">
-              <p
-                ref={percentRef}
-                className="font-metric text-4xl font-semibold leading-none text-brown-700 sm:text-5xl"
+            <div className="flex items-center gap-3.5" aria-live="polite">
+              <div>
+                <p
+                  ref={percentRef}
+                  className="font-metric text-4xl font-semibold leading-none text-brown-700 sm:text-5xl"
+                >
+                  {daySummary.percent}%
+                </p>
+                <p className="mt-1.5 text-xs font-medium text-[var(--ink-muted)]">
+                  {daySummary.done} of {daySummary.total} done
+                </p>
+              </div>
+              {/* 7-day average ring so one rough day never tanks the picture */}
+              <div
+                title={`7-day rhythm average: ${sevenDayAvgPct}%`}
+                className="relative flex h-12 w-12 shrink-0 items-center justify-center"
               >
-                {daySummary.percent}%
-              </p>
-              <p className="mt-1.5 text-xs font-medium text-[var(--ink-muted)]">
-                {daySummary.done} of {daySummary.total} done
-              </p>
+                <ProgressRing
+                  value={sevenDayAvgPct / 100}
+                  size={48}
+                  strokeWidth={4}
+                  trackColor="color-mix(in srgb, var(--color-brown-400) 18%, transparent)"
+                  strokeColor="var(--accent-mid)"
+                  label={`7-day average ${sevenDayAvgPct}%`}
+                />
+                <div className="absolute text-center leading-none">
+                  <span className="font-metric block text-[10px] font-semibold text-brown-700">
+                    {sevenDayAvgPct}%
+                  </span>
+                  <span className="text-[8px] text-[var(--ink-muted)]">7d</span>
+                </div>
+              </div>
             </div>
             <ul className="w-full min-w-[152px] space-y-0.5 text-xs text-brown-600 md:w-auto">
               {daySummary.pillars.map((pillar) => {
@@ -784,38 +904,21 @@ export function TodayView({ onNavigate }: TodayViewProps) {
             </div>
           </div>
 
-          {/* Water droplets */}
+          {/* Water glass */}
           <div className="border-t border-cream-300/60 pt-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-brown-700">Water</span>
-              <span className="font-metric text-xs text-[var(--ink-muted)]" aria-live="polite">
-                {waterCount} of {state.hydrationTarget} glasses
-              </span>
-            </div>
-            <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Water glasses">
-              {Array.from({ length: state.hydrationTarget }, (_, idx) => {
-                const filled = idx < waterCount
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    aria-pressed={filled}
-                    aria-label={`Glass ${idx + 1} of ${state.hydrationTarget}`}
-                    onClick={() =>
-                      actions.setHydration(idx + 1 === waterCount ? idx : idx + 1, selectedDate)
-                    }
-                    className={cn(
-                      'flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer',
-                      filled
-                        ? 'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300'
-                        : 'bg-cream-200/70 text-[var(--ink-muted)] hover:bg-cream-200',
-                    )}
-                  >
-                    <Droplet size={15} fill={filled ? 'currentColor' : 'none'} />
-                  </button>
-                )
-              })}
-            </div>
+            {/* Animated liquid WaterGlass + 3 PM gentle nudge */}
+            <WaterGlass
+              glasses={waterCount}
+              target={state.hydrationTarget}
+              bottleSizeMl={state.settings.bottleSizeMl ?? 250}
+              onChange={(next) => actions.setHydration(next, selectedDate)}
+            />
+            {showWaterNudge ? (
+              <p className="mt-2.5 flex items-center gap-1.5 rounded-xl bg-sky-500/10 px-2.5 py-1.5 text-[11px] text-sky-700 dark:text-sky-300">
+                <Droplet size={12} className="shrink-0" />
+                Mid-afternoon check: a glass of water right now resets focus.
+              </p>
+            ) : null}
           </div>
 
           {/* Mood 5-pill selector */}
@@ -839,7 +942,10 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                     type="button"
                     role="radio"
                     aria-checked={active}
-                    onClick={() => actions.setMood(m.id, selectedDate)}
+                    onClick={() => {
+                      actions.setMood(m.id, selectedDate)
+                      triggerMoodWash(m.id)
+                    }}
                     className={cn(
                       'rounded-full py-1.5 text-[11px] font-medium transition-colors cursor-pointer',
                       active
@@ -1134,6 +1240,26 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                         </p>
                       ) : null}
                     </div>
+                    {!rem.completed && (
+                      <div className="flex shrink-0 items-center gap-1 opacity-80 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 transition-opacity">
+                        <button
+                          type="button"
+                          onClick={() => actions.snoozeReminder(rem.id, '10m')}
+                          title="Snooze 10 min"
+                          className="rounded-md bg-cream-200/80 px-1.5 py-0.5 text-[10px] font-medium text-brown-600 hover:bg-cream-200 cursor-pointer"
+                        >
+                          10m
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => actions.snoozeReminder(rem.id, 'tomorrow')}
+                          title="Snooze to tomorrow"
+                          className="rounded-md bg-cream-200/80 px-1.5 py-0.5 text-[10px] font-medium text-brown-600 hover:bg-cream-200 cursor-pointer"
+                        >
+                          <Clock size={10} />
+                        </button>
+                      </div>
+                    )}
                     <button
                       type="button"
                       aria-label={`Delete ${rem.title}`}
@@ -1169,28 +1295,12 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                   const done = h.completedDates.includes(selectedDate)
                   return (
                     <div key={h.id} className="group flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        aria-pressed={done}
-                        aria-label={`Mark ${h.label} ${done ? 'incomplete' : 'complete'}`}
-                        onClick={() => actions.toggleHabit(h.id, selectedDate)}
-                        className={cn(
-                          'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border cursor-pointer',
-                          done
-                            ? 'border-[var(--accent-main)] bg-[var(--accent-main)] text-[var(--accent-fg)]'
-                            : 'border-cream-300 bg-cream-50/70',
-                        )}
-                      >
-                        {done ? <Check size={11} strokeWidth={3} /> : null}
-                      </button>
-                      <span
-                        className={cn(
-                          'min-w-0 flex-1 truncate text-sm',
-                          done ? 'line-through text-[var(--ink-muted)]' : 'font-medium text-brown-700',
-                        )}
-                      >
-                        {h.label}
-                      </span>
+                      <InkCheckbox
+                        checked={done}
+                        onChange={() => actions.toggleHabit(h.id, selectedDate)}
+                        label={h.emoji ? `${h.emoji} ${h.label}` : h.label}
+                        className="min-w-0 flex-1 text-sm font-medium"
+                      />
                       {h.streak > 0 ? (
                         <span
                           title={`${h.streak}-day streak`}
@@ -1215,6 +1325,12 @@ export function TodayView({ onNavigate }: TodayViewProps) {
             </div>
           </Card>
       </div>
+
+      {oneThingOpen ? (
+        <Suspense fallback={null}>
+          <OneThingModal open={oneThingOpen} onClose={() => setOneThingOpen(false)} />
+        </Suspense>
+      ) : null}
 
       {/* Inline Add Modals */}
       <Modal

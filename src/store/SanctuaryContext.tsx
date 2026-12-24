@@ -21,6 +21,7 @@ import {
   type LevelInfo,
 } from '@/lib/gamification'
 import { playGentleChime } from '@/lib/sound'
+import { addDaysToIso, triggerHaptic } from '@/lib/delight'
 import { nextOccurrenceDate } from '@/lib/recurrence'
 import { createLocalStorageAdapter, STORAGE_KEY } from '@/lib/storage'
 import { getThemeDefinition } from '@/lib/themes'
@@ -35,8 +36,10 @@ import {
 import type {
   Achievement,
   ActivityEvent,
+  BodyMetricEntry,
   BookEntry,
   CalendarEvent,
+  CycleLogEntry,
   EnergyLevel,
   FinanceEntry,
   GoalEntry,
@@ -49,6 +52,7 @@ import type {
   LifeBalanceArea,
   LifeCategory,
   LifeRule,
+  MealSlot,
   MoneyCategory,
   MoodOption,
   RecurrenceRule,
@@ -61,6 +65,7 @@ import type {
   SkinHairProduct,
   ToastMessage,
   TrackerItem,
+  TripModeState,
   UserSettings,
   VisionItem,
   WeekdayIndex,
@@ -89,10 +94,30 @@ function rolloverIfNewDay(state: SanctuaryState): SanctuaryState {
   const prevCompletion = calculateTodayProgress(state)
   const nextConsistency = [...state.consistencyData.slice(1), Number(prevCompletion.toFixed(2))]
   const wasRestDay = state.restDays.includes(state.lastActiveDate)
+  const inTripMode =
+    state.tripMode.active &&
+    (!state.tripMode.startDate || state.lastActiveDate >= state.tripMode.startDate) &&
+    (!state.tripMode.endDate || state.lastActiveDate <= state.tripMode.endDate)
+
+  // Streak with grace: up to 2 auto-freeze passes in the last 7 days so one rough day never shatters momentum
+  const sevenDaysAgo = addDaysToIso(today, -7)
+  const recentGracePasses = state.gracePassesUsed.filter((d) => d >= sevenDaysAgo)
+  const hasMissedStreak = state.habits.some((h) => !h.completed && h.streak > 0)
+  const canAutoGrace =
+    !wasRestDay &&
+    !inTripMode &&
+    hasMissedStreak &&
+    recentGracePasses.length < 2 &&
+    !recentGracePasses.includes(state.lastActiveDate)
+  const protectStreaks = wasRestDay || inTripMode || canAutoGrace
+  const nextGracePasses = canAutoGrace
+    ? [...recentGracePasses, state.lastActiveDate]
+    : recentGracePasses
 
   return {
     ...state,
     lastActiveDate: today,
+    gracePassesUsed: nextGracePasses,
     dailyXp: 0,
     dailyQuestBonusClaimed: false,
     moodCheckInClaimed: false,
@@ -102,8 +127,8 @@ function rolloverIfNewDay(state: SanctuaryState): SanctuaryState {
     habits: state.habits.map((h) => ({
       ...h,
       completed: h.completedDates.includes(today),
-      // Calm-first streak protection: rest/sick days preserve streaks instead of resetting to 0
-      streak: h.completed || wasRestDay ? h.streak : 0,
+      // Calm-first streak protection: rest days, trip mode, or weekly grace passes preserve streaks
+      streak: h.completed || protectStreaks ? h.streak : 0,
     })),
     workout: { ...state.workout, completedSets: 0, steps: 0 },
     meditation: { ...state.meditation, completedToday: false },
@@ -153,7 +178,15 @@ export interface SanctuaryActions {
 
   // Habits (per date)
   toggleHabit: (id: string, dateKey?: string) => void
-  addHabit: (input: { label: string; icon: HabitIcon; category: LifeCategory; xpReward?: number }) => void
+  addHabit: (input: {
+    label: string
+    icon: HabitIcon
+    category: LifeCategory
+    xpReward?: number
+    emoji?: string
+    stackAfter?: string
+    timeSlot?: string
+  }) => void
   removeHabit: (id: string) => void
 
   // Reminders
@@ -164,6 +197,7 @@ export interface SanctuaryActions {
     recurrence?: RecurrenceRule
   }) => void
   toggleReminder: (id: string) => void
+  snoozeReminder: (id: string, mode: '10m' | 'tonight' | 'tomorrow') => void
   removeReminder: (id: string) => void
 
   // Calendar events
@@ -253,7 +287,14 @@ export interface SanctuaryActions {
   updateBookProgress: (id: string, currentPage: number, minutesDelta?: number) => void
   updateBookNotes: (id: string, notes: string) => void
   setActiveBook: (id: string) => void
-  addBook: (input: { title: string; author: string; totalPages: number; coverColor: string; notes?: string }) => void
+  addBook: (input: {
+    title: string
+    author: string
+    totalPages: number
+    coverColor: string
+    coverUrl?: string
+    notes?: string
+  }) => void
   removeBook: (id: string) => void
   addGoal: (input: { title: string; category: LifeCategory; progress?: number; targetDate?: string; note?: string }) => void
   updateGoalProgress: (id: string, progress: number) => void
@@ -262,6 +303,22 @@ export interface SanctuaryActions {
   removeJournalEntry: (id: string) => void
   addVisionItem: (input: { label: string; note?: string; colorFrom: string; colorTo: string; imageUrl?: string }) => void
   removeVisionItem: (id: string) => void
+
+  // Delight, Momentum & Feature Adds
+  toggleSavedQuote: (text: string) => void
+  completeTinyQuest: (dateKey: string) => void
+  recordRoulettePrompt: (dateKey: string, prompt: string) => void
+  recordPomodoroPlant: (minutes: number, status: 'bloomed' | 'wilted') => void
+  addBodyMetric: (input: Omit<BodyMetricEntry, 'id'>) => void
+  removeBodyMetric: (id: string) => void
+  addMealLog: (input: { date: string; slot: MealSlot; note: string; protein: boolean }) => void
+  removeMealLog: (id: string) => void
+  addDetoxSession: (minutes: number) => void
+  updateTripMode: (patch: Partial<TripModeState>) => void
+  addTripPackingItem: (label: string) => void
+  toggleTripPackingItem: (id: string) => void
+  removeTripPackingItem: (id: string) => void
+  logCycleEntry: (entry: CycleLogEntry) => void
 
   // Settings, sync & backup
   updateSettings: (patch: Partial<UserSettings>) => void
@@ -274,7 +331,12 @@ export interface SanctuaryActions {
   resetToSeed: () => void
   dismissToast: (id: string) => void
   dismissLevelUp: () => void
-  notify: (title: string, description?: string, tone?: ToastMessage['tone']) => void
+  notify: (
+    title: string,
+    description?: string,
+    tone?: ToastMessage['tone'],
+    undo?: { label?: string; onUndo: () => void },
+  ) => void
 }
 
 export type SyncPhase = 'idle' | 'pending' | 'syncing' | 'synced' | 'error' | 'conflict'
@@ -351,13 +413,25 @@ export function SanctuaryProvider({
   }, [state])
 
   const notify = useCallback(
-    (title: string, description?: string, tone: ToastMessage['tone'] = 'sage') => {
+    (
+      title: string,
+      description?: string,
+      tone: ToastMessage['tone'] = 'sage',
+      undo?: { label?: string; onUndo: () => void },
+    ) => {
       const id = createId('toast')
-      setToasts((prev) => [...prev.slice(-2), { id, title, description, tone }])
+      setToasts((prev) => {
+        // Deduplicate identical active toasts (prevents React StrictMode double-toasts)
+        const filtered = prev.filter((t) => !(t.title === title && t.description === description))
+        return [
+          ...filtered.slice(-2),
+          { id, title, description, tone, undoLabel: undo?.label ?? (undo ? 'Undo' : undefined), onUndo: undo?.onUndo },
+        ]
+      })
       const timer = setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id))
         toastTimersRef.current.delete(id)
-      }, 3200)
+      }, undo ? 5200 : 3200)
       toastTimersRef.current.set(id, timer)
     },
     [],
@@ -535,8 +609,17 @@ export function SanctuaryProvider({
       const themeDef = getThemeDefinition(resolvedId)
       root.setAttribute('data-theme', themeDef.id)
       root.setAttribute('data-accent', state.settings.accent)
+      root.setAttribute('data-wallpaper', state.settings.wallpaper ?? 'aurora')
       root.setAttribute('data-font', state.settings.fontStyle)
       root.setAttribute('data-surface', state.settings.surfaceStyle)
+      root.style.colorScheme = themeDef.mode
+      try {
+        window.localStorage.setItem('sthir:appearance', appearance)
+        window.localStorage.setItem('sthir:accent', state.settings.accent)
+        window.localStorage.setItem('sthir:wallpaper', state.settings.wallpaper ?? 'aurora')
+      } catch {
+        // Ignore storage errors in private browsing
+      }
       const { palette } = resolveTimeContext(
         state.settings.skyMode === 'auto' && themeDef.mode === 'dark'
           ? 'dusk'
@@ -559,6 +642,7 @@ export function SanctuaryProvider({
     state.settings.skyMode,
     state.settings.surfaceStyle,
     state.settings.theme,
+    state.settings.wallpaper,
   ])
 
   // Cross-tab localStorage sync
@@ -897,7 +981,7 @@ export function SanctuaryProvider({
         })
       },
 
-      addHabit({ label, icon, category, xpReward = 15 }) {
+      addHabit({ label, icon, category, xpReward = 15, emoji, stackAfter, timeSlot }) {
         const clean = label.trim().slice(0, 60)
         if (!clean) return
         markEdit()
@@ -910,6 +994,9 @@ export function SanctuaryProvider({
           completedDates: [],
           streak: 0,
           xpReward: Math.min(100, Math.max(5, Math.round(xpReward))),
+          emoji: emoji?.trim().slice(0, 8) || undefined,
+          stackAfter: stackAfter?.trim().slice(0, 80) || undefined,
+          timeSlot: timeSlot && /^\d{2}:\d{2}$/.test(timeSlot) ? timeSlot : undefined,
         }
         setState((prev) => ({
           ...prev,
@@ -921,10 +1008,22 @@ export function SanctuaryProvider({
 
       removeHabit(id) {
         markEdit()
-        setState((prev) => ({
-          ...prev,
-          habits: prev.habits.filter((h) => h.id !== id),
-        }))
+        setState((prev) => {
+          const removed = prev.habits.find((h) => h.id === id)
+          if (!removed) return prev
+          queueMicrotask(() =>
+            notify('Habit removed', `"${removed.label}" deleted.`, 'neutral', {
+              onUndo: () => {
+                markEdit()
+                setState((cur) => ({ ...cur, habits: [...cur.habits, removed].slice(0, 60) }))
+              },
+            }),
+          )
+          return {
+            ...prev,
+            habits: prev.habits.filter((h) => h.id !== id),
+          }
+        })
       },
 
       // Reminders
@@ -951,6 +1050,7 @@ export function SanctuaryProvider({
         setState((prev) => {
           const target = prev.reminders.find((r) => r.id === id)
           if (!target) return prev
+          triggerHaptic('light', prev.settings.hapticsEnabled)
           const rule = target.recurrence ?? 'none'
           if (!target.completed && rule !== 'none') {
             const baseDate = target.dueDate ?? prev.lastActiveDate
@@ -962,7 +1062,7 @@ export function SanctuaryProvider({
               return {
                 ...prev,
                 reminders: prev.reminders.map((r) =>
-                  r.id === id ? { ...r, dueDate: nextDate, completed: false } : r,
+                  r.id === id ? { ...r, dueDate: nextDate, snoozedUntil: undefined, completed: false } : r,
                 ),
               }
             }
@@ -970,7 +1070,41 @@ export function SanctuaryProvider({
           return {
             ...prev,
             reminders: prev.reminders.map((r) =>
-              r.id === id ? { ...r, completed: !r.completed } : r,
+              r.id === id ? { ...r, completed: !r.completed, snoozedUntil: undefined } : r,
+            ),
+          }
+        })
+      },
+
+      snoozeReminder(id, mode) {
+        markEdit()
+        const now = new Date()
+        let snoozedUntil: string
+        let dueDateUpdate: string | undefined
+        let label = '10 minutes'
+        if (mode === '10m') {
+          snoozedUntil = new Date(now.getTime() + 10 * 60_000).toISOString()
+        } else if (mode === 'tonight') {
+          const tonight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 19, 30, 0)
+          snoozedUntil = tonight.toISOString()
+          label = 'tonight (19:30)'
+        } else {
+          dueDateUpdate = addDaysToIso(getLocalDateKey(), 1)
+          snoozedUntil = dueDateUpdate
+          label = 'tomorrow'
+        }
+        setState((prev) => {
+          const target = prev.reminders.find((r) => r.id === id)
+          if (!target) return prev
+          queueMicrotask(() =>
+            notify('Snoozed', `"${target.title}" tucked away until ${label}.`, 'lavender'),
+          )
+          return {
+            ...prev,
+            reminders: prev.reminders.map((r) =>
+              r.id === id
+                ? { ...r, snoozedUntil, dueDate: dueDateUpdate ?? r.dueDate }
+                : r,
             ),
           }
         })
@@ -978,10 +1112,22 @@ export function SanctuaryProvider({
 
       removeReminder(id) {
         markEdit()
-        setState((prev) => ({
-          ...prev,
-          reminders: prev.reminders.filter((r) => r.id !== id),
-        }))
+        setState((prev) => {
+          const removed = prev.reminders.find((r) => r.id === id)
+          if (!removed) return prev
+          queueMicrotask(() =>
+            notify('Reminder deleted', `"${removed.title}" removed.`, 'neutral', {
+              onUndo: () => {
+                markEdit()
+                setState((cur) => ({ ...cur, reminders: [removed, ...cur.reminders].slice(0, 200) }))
+              },
+            }),
+          )
+          return {
+            ...prev,
+            reminders: prev.reminders.filter((r) => r.id !== id),
+          }
+        })
       },
 
       // Calendar events
@@ -1032,7 +1178,7 @@ export function SanctuaryProvider({
           const targetDate = dateKey ?? prev.lastActiveDate
           const isToday = targetDate === prev.lastActiveDate
           const current = prev.hydrationHistory[targetDate] ?? (isToday ? prev.hydration : 0)
-          const clamped = Math.min(prev.hydrationTarget, Math.max(0, Math.round(glasses)))
+          const clamped = Math.min(40, Math.max(0, Math.round(glasses)))
           if (clamped === current) return prev
           const delta = clamped - current
           let next: SanctuaryState = {
@@ -1043,7 +1189,7 @@ export function SanctuaryProvider({
           if (isToday && delta > 0) {
             next = applyXp(next, 5 * delta, 'hydration', `Logged ${clamped} of ${prev.hydrationTarget} glasses`)
           }
-          if (isToday && clamped === prev.hydrationTarget && !prev.hydrationGoalClaimed) {
+          if (isToday && clamped >= prev.hydrationTarget && !prev.hydrationGoalClaimed) {
             next = { ...next, hydrationGoalClaimed: true }
             next = applyXp(next, 20, 'bonus', 'Daily hydration goal reached')
             queueMicrotask(() => notify('Hydration goal reached', '+20 bonus XP earned.', 'lavender'))
@@ -1054,11 +1200,10 @@ export function SanctuaryProvider({
 
       setHydrationTarget(target) {
         markEdit()
-        const safe = Math.min(16, Math.max(4, Math.round(target)))
+        const safe = Math.min(20, Math.max(4, Math.round(target)))
         setState((prev) => ({
           ...prev,
           hydrationTarget: safe,
-          hydration: Math.min(prev.hydration, safe),
         }))
       },
 
@@ -1592,7 +1737,7 @@ export function SanctuaryProvider({
 
       setLastNightSleep(hours) {
         markEdit()
-        const safe = Math.min(14, Math.max(2, Number(hours.toFixed(1))))
+        const safe = Math.min(16, Math.max(0, Number(hours.toFixed(2))))
         setState((prev) => {
           const nextWeek = [...prev.sleep.weekHours]
           nextWeek[6] = safe
@@ -1652,7 +1797,7 @@ export function SanctuaryProvider({
         )
       },
 
-      addBook({ title, author, totalPages, coverColor, notes }) {
+      addBook({ title, author, totalPages, coverColor, coverUrl, notes }) {
         const cleanTitle = title.trim().slice(0, 120)
         if (!cleanTitle) return
         markEdit()
@@ -1666,6 +1811,7 @@ export function SanctuaryProvider({
           progress: 0,
           completed: false,
           coverColor,
+          coverUrl: sanitizeImageUrl(coverUrl),
           notes: notes?.trim().slice(0, 4000) || undefined,
           minutesToday: 0,
         }
@@ -1915,6 +2061,191 @@ export function SanctuaryProvider({
         const fresh = createEmptyState()
         setState(fresh)
         notify('Data cleared', 'Sthir is fresh and empty.', 'neutral')
+      },
+
+      toggleSavedQuote(text) {
+        const clean = text.trim().slice(0, 220)
+        if (!clean) return
+        markEdit()
+        const existed = stateRef.current.savedQuotes.includes(clean)
+        setState((prev) => {
+          const exists = prev.savedQuotes.includes(clean)
+          const next = exists
+            ? prev.savedQuotes.filter((q) => q !== clean)
+            : [clean, ...prev.savedQuotes].slice(0, 50)
+          return { ...prev, savedQuotes: next }
+        })
+        notify(existed ? 'Removed from favourites' : 'Quote saved', undefined, 'lavender')
+      },
+
+      completeTinyQuest(dateKey) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return
+        markEdit()
+        setState((prev) => {
+          if (prev.tinyQuestDoneDates.includes(dateKey)) return prev
+          triggerHaptic('success', prev.settings.hapticsEnabled)
+          const next = applyXp(
+            {
+              ...prev,
+              tinyQuestDoneDates: [...prev.tinyQuestDoneDates, dateKey].slice(-365),
+            },
+            15,
+            'bonus',
+            'Completed daily tiny quest',
+          )
+          queueMicrotask(() =>
+            notify('Tiny quest complete', 'A bonus pebble settled onto your Cairn (+15 XP).', 'sage'),
+          )
+          return next
+        })
+      },
+
+      recordRoulettePrompt(dateKey, prompt) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          rouletteHistory: { ...prev.rouletteHistory, [dateKey]: prompt.trim().slice(0, 180) },
+        }))
+      },
+
+      recordPomodoroPlant(minutes, status) {
+        if (!Number.isFinite(minutes) || minutes <= 0) return
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          pomodoroGarden: [
+            ...prev.pomodoroGarden,
+            {
+              id: createId('plant'),
+              date: getLocalDateKey(),
+              minutes: Math.min(240, Math.round(minutes)),
+              status,
+            },
+          ].slice(-200),
+        }))
+      },
+
+      addBodyMetric(input) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          bodyMetrics: [
+            ...prev.bodyMetrics.filter((b) => b.date !== input.date),
+            { id: createId('bm'), ...input },
+          ]
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .slice(-180),
+        }))
+        notify('Body check-in saved', 'Logged to your private wellness trend.', 'sage')
+      },
+
+      removeBodyMetric(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          bodyMetrics: prev.bodyMetrics.filter((b) => b.id !== id),
+        }))
+      },
+
+      addMealLog({ date, slot, note, protein }) {
+        const clean = note.trim().slice(0, 120)
+        if (!clean) return
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          mealLogs: [
+            { id: createId('meal'), date, slot, note: clean, protein },
+            ...prev.mealLogs,
+          ].slice(0, 300),
+        }))
+      },
+
+      removeMealLog(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          mealLogs: prev.mealLogs.filter((m) => m.id !== id),
+        }))
+      },
+
+      addDetoxSession(minutes) {
+        if (!Number.isFinite(minutes) || minutes <= 0) return
+        markEdit()
+        setState((prev) => {
+          triggerHaptic('success', prev.settings.hapticsEnabled)
+          const next = applyXp(
+            {
+              ...prev,
+              detoxSessions: [
+                ...prev.detoxSessions,
+                { id: createId('detox'), date: getLocalDateKey(), minutes: Math.min(1440, Math.round(minutes)) },
+              ].slice(-200),
+            },
+            20,
+            'meditation',
+            `Digital detox (${Math.round(minutes)}m)`,
+          )
+          return next
+        })
+        notify('Detox session logged', `${Math.round(minutes)} quiet phone-free minutes.`, 'lavender')
+      },
+
+      updateTripMode(patch) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          tripMode: { ...prev.tripMode, ...patch },
+        }))
+      },
+
+      addTripPackingItem(label) {
+        const clean = label.trim().slice(0, 80)
+        if (!clean) return
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          tripMode: {
+            ...prev.tripMode,
+            packing: [...prev.tripMode.packing, { id: createId('pack'), label: clean, packed: false }].slice(0, 80),
+          },
+        }))
+      },
+
+      toggleTripPackingItem(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          tripMode: {
+            ...prev.tripMode,
+            packing: prev.tripMode.packing.map((p) => (p.id === id ? { ...p, packed: !p.packed } : p)),
+          },
+        }))
+      },
+
+      removeTripPackingItem(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          tripMode: {
+            ...prev.tripMode,
+            packing: prev.tripMode.packing.filter((p) => p.id !== id),
+          },
+        }))
+      },
+
+      logCycleEntry(entry) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          cycleLogs: [
+            ...prev.cycleLogs.filter((c) => c.date !== entry.date),
+            entry,
+          ]
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .slice(-365),
+        }))
+        notify('Cycle note saved', 'Stored privately on your account.', 'lavender')
       },
 
       dismissToast,

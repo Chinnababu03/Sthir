@@ -18,10 +18,8 @@ export function AuthGate() {
   // Handle Google OAuth redirect callback silently inside Sthir's calm chrome
   if (configured && typeof window !== 'undefined' && window.location.pathname === '/sso-callback') {
     return (
-      <div
-        className="frost-backdrop relative flex min-h-screen flex-col items-center justify-center gap-3"
-        aria-live="polite"
-      >
+      <div className="relative flex min-h-screen flex-col items-center justify-center gap-3" aria-live="polite">
+        <div className="frost-backdrop" aria-hidden="true" />
         <CairnIllustration pillars={LOADING_PILLARS} size="sm" />
         <p className="font-serif text-base text-brown-700">Completing sign-in…</p>
         <AuthenticateWithRedirectCallback
@@ -34,10 +32,8 @@ export function AuthGate() {
 
   if (loading) {
     return (
-      <div
-        className="frost-backdrop flex min-h-screen flex-col items-center justify-center gap-3"
-        aria-live="polite"
-      >
+      <div className="relative flex min-h-screen flex-col items-center justify-center gap-3" aria-live="polite">
+        <div className="frost-backdrop" aria-hidden="true" />
         <div className="animate-pulse">
           <CairnIllustration pillars={LOADING_PILLARS} size="sm" />
         </div>

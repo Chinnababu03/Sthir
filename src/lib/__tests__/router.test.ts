@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { parseRouteHash, ROUTE_IDS, routeHref } from '@/lib/router'
 
 describe('hash router', () => {
-  it('parses all 9 clean canonical route IDs', () => {
-    expect(ROUTE_IDS).toHaveLength(9)
+  it('parses all 10 clean canonical route IDs', () => {
+    expect(ROUTE_IDS).toHaveLength(10)
     for (const id of ROUTE_IDS) {
       expect(parseRouteHash(routeHref(id))).toEqual({ route: id })
     }

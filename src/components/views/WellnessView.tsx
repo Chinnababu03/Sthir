@@ -5,6 +5,7 @@ import { MeditationWidget } from '@/components/dashboard/MeditationWidget'
 import { ReadingWidget } from '@/components/dashboard/ReadingWidget'
 import { SleepWidget } from '@/components/dashboard/SleepWidget'
 import { WeeklyRhythmWidget } from '@/components/dashboard/WeeklyRhythmWidget'
+import { WellnessExtras } from '@/components/dashboard/WellnessExtras'
 import { WorkoutWidget } from '@/components/dashboard/WorkoutWidget'
 import { Card, CardSubtitle, CardTitle } from '@/components/ui/card'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
@@ -38,16 +39,14 @@ export function WellnessView() {
   return (
     <div ref={rootRef} className="space-y-4">
       <div data-motion="reveal">
-        <PageHeader
-          title="Wellness & Focus"
-          subtitle="Sleep, movement, stillness, reading, and long-term balance in one calm space."
-        />
+        <PageHeader title="Wellness & Focus" />
       </div>
 
       <div data-motion="stagger" className="grid grid-cols-12 gap-5">
         <SleepWidget />
         <BreathingWidget />
         <WorkoutWidget />
+        <WellnessExtras />
         <MeditationWidget />
         <ReadingWidget />
         <ConsistencyWidget />

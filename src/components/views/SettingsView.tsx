@@ -7,6 +7,7 @@ import {
   FileText,
   LogIn,
   LogOut,
+  Mail,
   Minus,
   Plus,
   RotateCcw,
@@ -24,10 +25,39 @@ import { getLocalDateKey } from '@/lib/gamification'
 import { isNotificationSupported, requestDigestPermission } from '@/lib/notifications'
 import { isWebPushConfigured, subscribeToWebPush } from '@/lib/push'
 import { SANCTUARY_DB_SCHEMA } from '@/lib/supabase'
+import { cn } from '@/lib/utils'
 import { MAX_IMPORT_BYTES } from '@/lib/validation'
 import { useAuth } from '@/store/AuthContext'
 import { useSanctuary } from '@/store/SanctuaryContext'
+import type { AccentPalette, CairnSkin, GreetingTone, WallpaperPreset } from '@/types'
 import { PageHeader } from './PageHeader'
+
+const APPLE_ACCENTS: { id: AccentPalette; label: string; hex: string }[] = [
+  { id: 'blue', label: 'Blue', hex: '#007aff' },
+  { id: 'teal', label: 'Teal', hex: '#30b0c7' },
+  { id: 'orange', label: 'Orange', hex: '#ff9500' },
+  { id: 'pink', label: 'Pink', hex: '#ff2d55' },
+]
+
+const WALLPAPERS: { id: WallpaperPreset; label: string }[] = [
+  { id: 'aurora', label: 'Aurora' },
+  { id: 'dune', label: 'Dune' },
+  { id: 'ocean', label: 'Ocean' },
+  { id: 'forest', label: 'Forest' },
+]
+
+const GREETING_TONES: { id: GreetingTone; label: string }[] = [
+  { id: 'gentle', label: 'Gentle' },
+  { id: 'cheerful', label: 'Cheerful' },
+  { id: 'minimal', label: 'Minimal' },
+]
+
+const CAIRN_SKINS: { id: CairnSkin; label: string }[] = [
+  { id: 'classic', label: 'Classic' },
+  { id: 'jade', label: 'Jade' },
+  { id: 'amber', label: 'Amber' },
+  { id: 'moonstone', label: 'Moonstone' },
+]
 
 export function SettingsView() {
   const { state, actions, meta } = useSanctuary()
@@ -243,7 +273,6 @@ export function SettingsView() {
         <Card className="space-y-3 rounded-2xl p-6">
           <div className="pb-1">
             <CardTitle>Preferences</CardTitle>
-            <CardSubtitle>Hydration goal, motion, sound, and sign-out privacy.</CardSubtitle>
           </div>
 
           <div className="flex items-center justify-between gap-4 rounded-xl border border-cream-300/60 bg-cream-50/55 px-4 py-3">
@@ -327,11 +356,185 @@ export function SettingsView() {
           />
 
           <LiquidSwitch
+            checked={state.settings.hapticsEnabled ?? true}
+            onChange={(next) => actions.updateSettings({ hapticsEnabled: next })}
+            label="Mobile haptics"
+            description="Subtle vibration pulse on check-offs (supported mobile browsers)."
+          />
+
+          <LiquidSwitch
+            checked={state.settings.cycleTrackingEnabled ?? false}
+            onChange={(next) => actions.updateSettings({ cycleTrackingEnabled: next })}
+            label="Cycle & symptom log"
+            description="Optional private tracker in Wellness (off by default, local-first)."
+          />
+
+          <LiquidSwitch
             checked={state.settings.clearOnSignOut}
             onChange={(next) => actions.updateSettings({ clearOnSignOut: next })}
             label="Clear local cache on sign out"
             description="Recommended on shared devices. Your cloud snapshot stays safe."
           />
+        </Card>
+
+        {/* Personalisation: Apple System Accents, Frost Wallpapers, Cairn Builder, Weekly Theme & Buddy */}
+        <Card className="space-y-4 rounded-2xl p-6">
+          <CardTitle>Personalisation</CardTitle>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {/* Accent Colour */}
+            <div className="rounded-xl border border-cream-300/60 bg-cream-50/55 p-3.5">
+              <p className="text-xs font-medium text-brown-700">Accent colour</p>
+              <div className="mt-2.5 flex items-center gap-2.5">
+                {APPLE_ACCENTS.map((a) => {
+                  const active = state.settings.accent === a.id
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => actions.updateSettings({ accent: a.id })}
+                      aria-label={`Accent ${a.label}`}
+                      aria-pressed={active}
+                      title={a.label}
+                      className={cn(
+                        'h-7 w-7 rounded-full border-2 transition-transform cursor-pointer',
+                        active ? 'scale-110 border-brown-700 ring-2 ring-offset-2 ring-offset-transparent' : 'border-white/70 opacity-85 hover:opacity-100',
+                      )}
+                      style={{ backgroundColor: a.hex }}
+                    />
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Frost Wallpaper Preset */}
+            <div className="rounded-xl border border-cream-300/60 bg-cream-50/55 p-3.5">
+              <p className="text-xs font-medium text-brown-700">Frost backdrop</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {WALLPAPERS.map((w) => (
+                  <button
+                    key={w.id}
+                    type="button"
+                    onClick={() => actions.updateSettings({ wallpaper: w.id })}
+                    className={cn(
+                      'rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer',
+                      (state.settings.wallpaper ?? 'aurora') === w.id
+                        ? 'pill-active'
+                        : 'bg-cream-200/70 text-brown-600',
+                    )}
+                  >
+                    {w.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Greeting Tone */}
+            <div className="rounded-xl border border-cream-300/60 bg-cream-50/55 p-3.5">
+              <p className="text-xs font-medium text-brown-700">Greeting tone</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {GREETING_TONES.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => actions.updateSettings({ greetingTone: t.id })}
+                    className={cn(
+                      'rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer',
+                      (state.settings.greetingTone ?? 'gentle') === t.id
+                        ? 'pill-active'
+                        : 'bg-cream-200/70 text-brown-600',
+                    )}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Cairn Builder (stone skin + stack name) */}
+            <div className="rounded-xl border border-cream-300/60 bg-cream-50/55 p-3.5">
+              <p className="text-xs font-medium text-brown-700">Cairn stones</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {CAIRN_SKINS.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => actions.updateSettings({ cairnSkin: s.id })}
+                    className={cn(
+                      'rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer',
+                      (state.settings.cairnSkin ?? 'classic') === s.id
+                        ? 'pill-active'
+                        : 'bg-cream-200/70 text-brown-600',
+                    )}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label className="block text-xs font-medium text-brown-600">
+              Weekly theme word
+              <input
+                value={state.settings.weeklyWord ?? ''}
+                onChange={(e) => actions.updateSettings({ weeklyWord: e.target.value })}
+                placeholder="e.g. Steady, Depth, Ease"
+                maxLength={28}
+                className="mt-1 h-9 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-3 text-xs text-brown-700"
+              />
+            </label>
+            <label className="block text-xs font-medium text-brown-600">
+              Cairn stack name
+              <input
+                value={state.settings.cairnName ?? 'My Cairn'}
+                onChange={(e) => actions.updateSettings({ cairnName: e.target.value })}
+                placeholder="My Cairn"
+                maxLength={32}
+                className="mt-1 h-9 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-3 text-xs text-brown-700"
+              />
+            </label>
+            <label className="block text-xs font-medium text-brown-600">
+              Glass / bottle size (ml)
+              <input
+                type="number"
+                min={100}
+                max={2000}
+                step={50}
+                value={state.settings.bottleSizeMl ?? 250}
+                onChange={(e) =>
+                  actions.updateSettings({
+                    bottleSizeMl: Math.max(100, Math.min(2000, Number(e.target.value) || 250)),
+                  })
+                }
+                className="mt-1 h-9 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-3 text-xs text-brown-700"
+              />
+            </label>
+          </div>
+
+          {/* Accountability Buddy (opt-in one-click gentle weekly email draft) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cream-300/60 bg-cream-50/55 px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-brown-700">Accountability buddy</p>
+              <p className="mt-0.5 text-xs text-[var(--ink-muted)]">Weekly email check-in</p>
+            </div>
+            <Button
+              size="sm"
+              variant="soft"
+              onClick={() => {
+                const bestStreak = state.habits.reduce((m, h) => Math.max(m, h.streak), 0)
+                const focusMin = Object.values(state.focusHistory).reduce((a, f) => a + f.minutes, 0)
+                const subject = encodeURIComponent(`My Sthir weekly check-in${state.settings.weeklyWord ? ` · ${state.settings.weeklyWord}` : ''}`)
+                const body = encodeURIComponent(
+                  `Hey! Quick calm check-in from my week:\n\n• Best habit streak: ${bestStreak} days\n• Total focus logged: ${focusMin} minutes\n• Daily water target: ${state.hydrationTarget} glasses\n• Intention: ${state.settings.dailyIntention}\n\nSent privately from Sthir.`,
+                )
+                window.location.href = `mailto:?subject=${subject}&body=${body}`
+              }}
+            >
+              <Mail size={13} /> Draft email
+            </Button>
+          </div>
         </Card>
 
         {/* Cloud Sync & Data side by side */}

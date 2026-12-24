@@ -128,7 +128,7 @@ export function parseQuickCapture(input: string, todayKey: string): ParsedQuickC
     const label = groceryMatch[1]!.trim().slice(0, 80)
     const expiryDate = resolveDateToken(groceryMatch[2]!, todayKey)
     if (label && expiryDate) {
-      return { kind: 'grocery', label, expiryDate, category: 'Pantry & Staples' }
+      return { kind: 'grocery', label, expiryDate, category: 'Staples & Pulses' }
     }
   }
 

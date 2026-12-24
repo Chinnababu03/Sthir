@@ -4,14 +4,34 @@
   "description": "A calm, frosted-glass personal life planner for daily rhythm, wellness, skincare, notes, and ₹ money KPIs.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#e6e8ec",
-  "theme_color": "#e6e8ec",
+  "background_color": "#e8ecf4",
+  "theme_color": "#e8ecf4",
   "icons": [
     {
       "src": "/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Add water",
+      "short_name": "Water",
+      "description": "Log a glass of water right away",
+      "url": "/?action=water#/today"
+    },
+    {
+      "name": "Log mood",
+      "short_name": "Mood",
+      "description": "Quick mood check-in on Today",
+      "url": "/?action=mood#/today"
+    },
+    {
+      "name": "Start focus",
+      "short_name": "Focus",
+      "description": "Jump straight into a focus timer",
+      "url": "/?action=focus#/today"
     }
   ]
 }

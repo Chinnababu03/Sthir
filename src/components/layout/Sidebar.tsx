@@ -1,6 +1,7 @@
 import { UserButton } from '@clerk/react'
 import {
   Calendar,
+  Check,
   ChevronLeft,
   ChevronRight,
   Droplets,
@@ -18,9 +19,11 @@ import {
   ShoppingBasket,
   Sparkles,
   Sun,
+  WifiOff,
+  Wind,
   X,
 } from 'lucide-react'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
 import { useToday } from '@/hooks/useToday'
 import { getExpiringAlerts } from '@/lib/expiry'
@@ -61,6 +64,7 @@ const navGroups: NavGroup[] = [
       { id: 'notebook', label: 'Notebook', icon: NotebookText },
       { id: 'money', label: 'Money', icon: IndianRupee },
       { id: 'growth', label: 'Growth', icon: Sparkles },
+      { id: 'unwind', label: 'Unwind', icon: Wind },
     ],
   },
 ]
@@ -90,6 +94,19 @@ export function Sidebar({
 }: SidebarProps) {
   const { state, actions, meta } = useSanctuary()
   const { configured, user, signOut, leaveGuestMode } = useAuth()
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  )
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true)
+    const onOffline = () => setIsOnline(false)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+    }
+  }, [])
   const todayKey = useToday()
   const todayPillars = useMemo(
     () => calculateDayPillars(state, todayKey).pillars,
@@ -325,6 +342,15 @@ export function Sidebar({
 
       {/* Compact unified Finora-style footer: Settings + Light/Dark toggle, then Profile bar */}
       <div className="space-y-2 border-t border-cream-300/55 pt-3">
+        {!isOnline && !isCompact ? (
+          <div
+            role="status"
+            className="flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/12 px-2.5 py-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300"
+          >
+            <WifiOff size={12} className="shrink-0" />
+            <span className="truncate">Offline · saved on device</span>
+          </div>
+        ) : null}
         <div className={cn('flex items-center gap-1.5', isCompact && 'flex-col')}>
           <a
             href={routeHref('settings')}
@@ -389,7 +415,8 @@ export function Sidebar({
                   }
                   aria-label="Sync status"
                   className={cn(
-                    'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-cream-50',
+                    'absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-cream-50 text-white transition-all duration-300',
+                    meta.syncStatus.phase === 'synced' ? 'h-3.5 w-3.5 bg-emerald-500 scale-100' : 'h-2.5 w-2.5',
                     meta.syncStatus.phase === 'conflict' || meta.syncStatus.phase === 'error'
                       ? 'bg-rose-500'
                       : meta.syncStatus.phase === 'syncing'
@@ -398,7 +425,9 @@ export function Sidebar({
                           ? 'bg-amber-500'
                           : 'bg-emerald-500',
                   )}
-                />
+                >
+                  {meta.syncStatus.phase === 'synced' && <Check size={8} strokeWidth={3.5} />}
+                </span>
               </div>
               {!isCompact ? (
                 <span className="truncate text-xs font-medium text-brown-700">

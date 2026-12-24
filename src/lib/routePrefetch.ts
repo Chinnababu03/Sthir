@@ -10,6 +10,7 @@ export const ROUTE_TITLES: Record<RouteId, string> = {
   notebook: 'Notebook',
   money: 'Money',
   growth: 'Growth',
+  unwind: 'Unwind',
   settings: 'Settings',
 }
 
@@ -21,6 +22,7 @@ const ROUTE_LOADERS: Partial<Record<RouteId, () => Promise<unknown>>> = {
   notebook: () => import('@/components/views/NotebookView'),
   money: () => import('@/components/views/MoneyView'),
   growth: () => import('@/components/views/GrowthView'),
+  unwind: () => import('@/components/views/UnwindView'),
   settings: () => import('@/components/views/SettingsView'),
 }
 

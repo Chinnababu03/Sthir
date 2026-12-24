@@ -2,14 +2,19 @@ import type {
   AccentPalette,
   ActivityEvent,
   AppearanceMode,
+  BodyMetricEntry,
   BookEntry,
+  CairnSkin,
   CalendarEvent,
+  CycleLogEntry,
+  DetoxSession,
   EnergyLevel,
   EnergyRecord,
   FinanceEntry,
   FocusDayLog,
   FontStyle,
   GoalEntry,
+  GreetingTone,
   GroceryCategory,
   GroceryItem,
   Habit,
@@ -17,9 +22,12 @@ import type {
   JournalEntry,
   LifeCategory,
   LifeRule,
+  MealLogEntry,
+  MealSlot,
   MoneyCategory,
   MoodOption,
   MoodRecord,
+  PomodoroPlant,
   RecurrenceRule,
   RecurringBill,
   ReminderItem,
@@ -33,8 +41,10 @@ import type {
   SurfaceStyle,
   ThemeId,
   TrackerItem,
+  TripModeState,
   VantaEffectId,
   VisionItem,
+  WallpaperPreset,
   WeekdayIndex,
 } from '@/types'
 
@@ -44,7 +54,7 @@ export const MAX_IMPORT_BYTES = 1_000_000 // 1 MB UTF-8 cap for backup imports
 export const GROCERY_CATEGORIES: readonly GroceryCategory[] = [
   'Vegetables & Fruits',
   'Dairy & Fresh',
-  'Pantry & Staples',
+  'Staples & Pulses',
   'Household',
   'Snacks',
 ] as const
@@ -82,7 +92,11 @@ const VALID_HABIT_ICONS = new Set<HabitIcon>([
   'footprints',
 ])
 const VALID_SKY_MODES = new Set<SkyMode>(['auto', 'sunrise', 'midday', 'dusk'])
-const VALID_ACCENTS = new Set<AccentPalette>(['sage', 'lavender', 'peach'])
+const VALID_ACCENTS = new Set<AccentPalette>(['sage', 'lavender', 'peach', 'blue', 'teal', 'orange', 'pink'])
+const VALID_WALLPAPERS = new Set<WallpaperPreset>(['aurora', 'dune', 'ocean', 'forest'])
+const VALID_GREETING_TONES = new Set<GreetingTone>(['gentle', 'cheerful', 'minimal'])
+const VALID_CAIRN_SKINS = new Set<CairnSkin>(['classic', 'jade', 'amber', 'moonstone'])
+const VALID_MEAL_SLOTS = new Set<MealSlot>(['breakfast', 'lunch', 'dinner', 'snack'])
 const VALID_THEMES = new Set<ThemeId>([
   'pearl',
   'meadow',
@@ -320,6 +334,9 @@ export function validateSanctuaryState(
             completedDates: parsedDates,
             streak: safeInt(h.streak, 0, 0, 10000),
             xpReward: safeInt(h.xpReward, 15, 1, 200),
+            emoji: safeOptionalString(h.emoji, 8),
+            stackAfter: safeOptionalString(h.stackAfter, 80),
+            timeSlot: typeof h.timeSlot === 'string' && TIME_24H_RE.test(h.timeSlot) ? h.timeSlot : undefined,
           }
         })
     : fallback.habits
@@ -363,6 +380,7 @@ export function validateSanctuaryState(
             typeof r.dueDate === 'string' && ISO_DATE_RE.test(r.dueDate)
               ? r.dueDate
               : undefined,
+          snoozedUntil: safeOptionalString(r.snoozedUntil, 40),
           recurrence: VALID_RECURRENCES.has(r.recurrence as RecurrenceRule)
             ? (r.recurrence as RecurrenceRule)
             : undefined,
@@ -407,7 +425,9 @@ export function validateSanctuaryState(
           quantity: safeOptionalString(g.quantity, 40),
           category: VALID_GROCERY_CATS.has(g.category as GroceryCategory)
             ? (g.category as GroceryCategory)
-            : 'Pantry & Staples',
+            : g.category === 'Pantry & Staples'
+              ? 'Staples & Pulses'
+              : 'Staples & Pulses',
           checked: Boolean(g.checked),
           expiryDate:
             typeof g.expiryDate === 'string' && ISO_DATE_RE.test(g.expiryDate)
@@ -527,7 +547,7 @@ export function validateSanctuaryState(
       }
     }
   }
-  const hydrationHistory = safeDateRecordNumber(raw.hydrationHistory, 365, 20)
+  const hydrationHistory = safeDateRecordNumber(raw.hydrationHistory, 365, 40)
 
   const bookshelf: BookEntry[] = Array.isArray(raw.bookshelf)
     ? raw.bookshelf
@@ -542,6 +562,7 @@ export function validateSanctuaryState(
             title: safeString(b.title, 'Untitled Book', 120),
             author: safeString(b.author, 'Unknown Author', 100),
             coverColor: safeHexColor(b.coverColor, '#9caf88'),
+            coverUrl: sanitizeImageUrl(b.coverUrl),
             totalPages,
             currentPage: completed ? totalPages : currentPage,
             progress: completed ? 100 : Math.round((currentPage / totalPages) * 100),
@@ -719,6 +740,33 @@ export function validateSanctuaryState(
         accent: VALID_ACCENTS.has(rawSettings.accent as AccentPalette)
           ? (rawSettings.accent as AccentPalette)
           : fallback.settings.accent,
+        wallpaper: VALID_WALLPAPERS.has(rawSettings.wallpaper as WallpaperPreset)
+          ? (rawSettings.wallpaper as WallpaperPreset)
+          : fallback.settings.wallpaper,
+        greetingTone: VALID_GREETING_TONES.has(rawSettings.greetingTone as GreetingTone)
+          ? (rawSettings.greetingTone as GreetingTone)
+          : fallback.settings.greetingTone,
+        cairnSkin: VALID_CAIRN_SKINS.has(rawSettings.cairnSkin as CairnSkin)
+          ? (rawSettings.cairnSkin as CairnSkin)
+          : fallback.settings.cairnSkin,
+        cairnName: safeString(rawSettings.cairnName, fallback.settings.cairnName, 32),
+        weeklyWord: typeof rawSettings.weeklyWord === 'string' ? rawSettings.weeklyWord.trim().slice(0, 28) : fallback.settings.weeklyWord,
+        bottleSizeMl: safeInt(rawSettings.bottleSizeMl, fallback.settings.bottleSizeMl, 100, 2000),
+        hapticsEnabled:
+          typeof rawSettings.hapticsEnabled === 'boolean'
+            ? rawSettings.hapticsEnabled
+            : fallback.settings.hapticsEnabled,
+        cycleTrackingEnabled:
+          typeof rawSettings.cycleTrackingEnabled === 'boolean'
+            ? rawSettings.cycleTrackingEnabled
+            : fallback.settings.cycleTrackingEnabled,
+        dailyReadingPageGoal: safeInt(rawSettings.dailyReadingPageGoal, fallback.settings.dailyReadingPageGoal, 1, 500),
+        todayWidgetOrder: Array.isArray(rawSettings.todayWidgetOrder)
+          ? rawSettings.todayWidgetOrder.filter((s): s is string => typeof s === 'string').slice(0, 12)
+          : fallback.settings.todayWidgetOrder,
+        hiddenTodayWidgets: Array.isArray(rawSettings.hiddenTodayWidgets)
+          ? rawSettings.hiddenTodayWidgets.filter((s): s is string => typeof s === 'string').slice(0, 12)
+          : fallback.settings.hiddenTodayWidgets,
         theme: VALID_THEMES.has(rawSettings.theme as ThemeId)
           ? (rawSettings.theme as ThemeId)
           : fallback.settings.theme,
@@ -780,7 +828,7 @@ export function validateSanctuaryState(
     ? activeBookIdCandidate
     : (bookshelf.find((b) => !b.completed)?.id ?? bookshelf[0]?.id ?? '')
 
-  const hydration = safeInt(raw.hydration, fallback.hydration, 0, 20)
+  const hydration = safeInt(raw.hydration, fallback.hydration, 0, 40)
   if (!(lastActiveDate in hydrationHistory) && hydration > 0) {
     hydrationHistory[lastActiveDate] = hydration
   }
@@ -820,6 +868,105 @@ export function validateSanctuaryState(
     }
   }
 
+  const gracePassesUsed = safeDateList(raw.gracePassesUsed, 60)
+
+  const savedQuotes = Array.isArray(raw.savedQuotes)
+    ? raw.savedQuotes.filter((s): s is string => typeof s === 'string').map((s) => s.trim().slice(0, 220)).filter(Boolean).slice(0, 50)
+    : fallback.savedQuotes
+
+  const tinyQuestDoneDates = safeDateList(raw.tinyQuestDoneDates, 365)
+
+  const rouletteHistory: Record<string, string> = {}
+  if (isRecord(raw.rouletteHistory)) {
+    for (const [k, v] of Object.entries(raw.rouletteHistory).slice(-90)) {
+      if (FORBIDDEN_KEYS.has(k) || !ISO_DATE_RE.test(k) || typeof v !== 'string') continue
+      rouletteHistory[k] = v.trim().slice(0, 180)
+    }
+  }
+
+  const pomodoroGarden: PomodoroPlant[] = Array.isArray(raw.pomodoroGarden)
+    ? raw.pomodoroGarden
+        .slice(-200)
+        .filter(isRecord)
+        .map((p, i) => ({
+          id: safeString(p.id, `plant-${i}`, 64),
+          date: safeDateString(p.date, lastActiveDate),
+          minutes: safeInt(p.minutes, 25, 1, 240),
+          status: p.status === 'wilted' ? 'wilted' : 'bloomed',
+        }))
+    : fallback.pomodoroGarden
+
+  const bodyMetrics: BodyMetricEntry[] = Array.isArray(raw.bodyMetrics)
+    ? raw.bodyMetrics
+        .slice(-180)
+        .filter(isRecord)
+        .map((b, i) => ({
+          id: safeString(b.id, `bm-${i}`, 64),
+          date: safeDateString(b.date, lastActiveDate),
+          weightKg: typeof b.weightKg === 'number' && Number.isFinite(b.weightKg) ? clamp(b.weightKg, 20, 300) : undefined,
+          waistCm: typeof b.waistCm === 'number' && Number.isFinite(b.waistCm) ? clamp(b.waistCm, 40, 220) : undefined,
+          restingHr: typeof b.restingHr === 'number' && Number.isFinite(b.restingHr) ? safeInt(b.restingHr, 65, 30, 180) : undefined,
+        }))
+    : fallback.bodyMetrics
+
+  const mealLogs: MealLogEntry[] = Array.isArray(raw.mealLogs)
+    ? raw.mealLogs
+        .slice(-300)
+        .filter(isRecord)
+        .map((m, i) => ({
+          id: safeString(m.id, `meal-${i}`, 64),
+          date: safeDateString(m.date, lastActiveDate),
+          slot: VALID_MEAL_SLOTS.has(m.slot as MealSlot) ? (m.slot as MealSlot) : 'lunch',
+          note: safeString(m.note, 'Meal', 120),
+          protein: Boolean(m.protein),
+        }))
+    : fallback.mealLogs
+
+  const detoxSessions: DetoxSession[] = Array.isArray(raw.detoxSessions)
+    ? raw.detoxSessions
+        .slice(-200)
+        .filter(isRecord)
+        .map((d, i) => ({
+          id: safeString(d.id, `detox-${i}`, 64),
+          date: safeDateString(d.date, lastActiveDate),
+          minutes: safeInt(d.minutes, 30, 1, 1440),
+        }))
+    : fallback.detoxSessions
+
+  const rawTrip = isRecord(raw.tripMode) ? raw.tripMode : null
+  const tripMode: TripModeState = rawTrip
+    ? {
+        active: Boolean(rawTrip.active),
+        title: typeof rawTrip.title === 'string' ? rawTrip.title.trim().slice(0, 60) : '',
+        startDate: typeof rawTrip.startDate === 'string' && ISO_DATE_RE.test(rawTrip.startDate) ? rawTrip.startDate : undefined,
+        endDate: typeof rawTrip.endDate === 'string' && ISO_DATE_RE.test(rawTrip.endDate) ? rawTrip.endDate : undefined,
+        packing: Array.isArray(rawTrip.packing)
+          ? rawTrip.packing
+              .slice(0, 80)
+              .filter(isRecord)
+              .map((it, i) => ({
+                id: safeString(it.id, `pack-${i}`, 64),
+                label: safeString(it.label, 'Item', 80),
+                packed: Boolean(it.packed),
+              }))
+          : [],
+      }
+    : fallback.tripMode
+
+  const cycleLogs: CycleLogEntry[] = Array.isArray(raw.cycleLogs)
+    ? raw.cycleLogs
+        .slice(-365)
+        .filter(isRecord)
+        .map((c) => ({
+          date: safeDateString(c.date, lastActiveDate),
+          flow: c.flow === 'light' || c.flow === 'medium' || c.flow === 'heavy' ? c.flow : undefined,
+          symptoms: Array.isArray(c.symptoms)
+            ? c.symptoms.filter((s): s is string => typeof s === 'string').map((s) => s.trim().slice(0, 32)).slice(0, 10)
+            : [],
+          note: safeOptionalString(c.note, 160),
+        }))
+    : fallback.cycleLogs
+
   return {
     schemaVersion: SCHEMA_VERSION,
     lastActiveDate,
@@ -844,7 +991,10 @@ export function validateSanctuaryState(
     dayFocus,
     focusHistory,
     hydration,
-    hydrationTarget: safeInt(raw.hydrationTarget, fallback.hydrationTarget, 1, 20),
+    hydrationTarget:
+      raw.hydrationTarget === 8 && rawSettings?.bottleSizeMl === undefined
+        ? 14
+        : safeInt(raw.hydrationTarget, fallback.hydrationTarget, 1, 20),
     hydrationHistory,
     mood: VALID_MOODS.has(raw.mood as MoodOption) ? (raw.mood as MoodOption) : fallback.mood,
     moodHistory,
@@ -864,6 +1014,16 @@ export function validateSanctuaryState(
     savingsTarget: safeNumber(raw.savingsTarget, fallback.savingsTarget, 1, 100_000_000),
     consistencyData,
     activityLog,
+    gracePassesUsed,
+    savedQuotes,
+    tinyQuestDoneDates,
+    rouletteHistory,
+    pomodoroGarden,
+    bodyMetrics,
+    mealLogs,
+    detoxSessions,
+    tripMode,
+    cycleLogs,
     settings,
   }
 }

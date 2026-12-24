@@ -9,6 +9,7 @@ export const ROUTE_IDS: readonly RouteId[] = [
   'notebook',
   'money',
   'growth',
+  'unwind',
   'settings',
 ] as const
 

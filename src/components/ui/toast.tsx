@@ -93,20 +93,34 @@ export function ToastViewport() {
               toast.tone === 'neutral' && 'border-cream-300 bg-cream-50/95',
             )}
           >
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-brown-700">{toast.title}</p>
               {toast.description ? (
                 <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{toast.description}</p>
               ) : null}
             </div>
-            <button
-              type="button"
-              onClick={() => actions.dismissToast(toast.id)}
-              aria-label="Dismiss notification"
-              className="rounded-lg p-1 text-brown-400 hover:bg-cream-200 hover:text-brown-700 cursor-pointer"
-            >
-              <X size={14} />
-            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              {toast.onUndo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.onUndo?.()
+                    actions.dismissToast(toast.id)
+                  }}
+                  className="rounded-lg bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-deep)] transition-colors hover:bg-[var(--accent-main)] hover:text-white cursor-pointer"
+                >
+                  {toast.undoLabel ?? 'Undo'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => actions.dismissToast(toast.id)}
+                aria-label="Dismiss notification"
+                className="rounded-lg p-1 text-brown-400 hover:bg-cream-200 hover:text-brown-700 cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
           </div>
         ))}
       </div>
@@ -126,24 +140,36 @@ export function ToastViewport() {
           />
           <div
             ref={levelCardRef}
-            className="glass-chrome relative z-10 w-full max-w-sm rounded-3xl border border-sage-200 p-8 text-center shadow-soft-lg"
+            className="glass-chrome relative z-10 w-full max-w-sm overflow-hidden rounded-3xl border border-sage-200 p-8 text-center shadow-soft-lg"
           >
+            {/* Confetti-free Apple soft radial bloom */}
+            <div
+              aria-hidden="true"
+              className="level-bloom-aura pointer-events-none absolute -top-16 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full"
+            />
             <div
               ref={levelIconRef}
-              className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-deep)]"
+              className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-deep)] shadow-[0_0_28px_rgba(0,122,255,0.28)]"
             >
-              <Sparkles size={28} />
+              <Sparkles size={26} />
             </div>
-            <h2 id="level-up-title" className="mt-4 font-serif text-2xl text-brown-700">Your forest grew</h2>
+            {/* New luminous Cairn stone */}
+            <div className="mx-auto mt-4 flex flex-col items-center gap-1" aria-hidden="true">
+              <span className="h-3 w-12 rounded-full bg-gradient-to-r from-[var(--accent-mid)] to-[var(--accent-main)] shadow-sm" />
+              <span className="h-3.5 w-16 rounded-full bg-cream-300/70" />
+            </div>
+            <h2 id="level-up-title" className="mt-4 font-serif text-2xl font-semibold text-brown-700">
+              A new stone settled
+            </h2>
             <p className="mt-2 text-sm text-[var(--ink-muted)]">
               You reached{' '}
               <span className="font-semibold text-brown-700">
                 Level {meta.levelUpEvent.level}
               </span>{' '}
-              — {meta.levelUpEvent.rank}.
+              — {meta.levelUpEvent.rank}. Steady days compound quietly.
             </p>
             <Button className="mt-6 w-full" onClick={actions.dismissLevelUp}>
-              Keep growing
+              Keep moving calmly
             </Button>
           </div>
         </div>
