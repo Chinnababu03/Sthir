@@ -9,18 +9,23 @@ import {
   IndianRupee,
   LogIn,
   LogOut,
+  Moon,
   NotebookText,
   Plus,
   Search,
   Settings,
   ShoppingBasket,
   Sparkles,
+  Sun,
   X,
 } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
+import { getExpiringAlerts } from '@/lib/expiry'
 import { calculateDayPillars, getLocalDateKey } from '@/lib/gamification'
+import { prefetchRoute } from '@/lib/routePrefetch'
 import { routeHref } from '@/lib/router'
-import { THEMES } from '@/lib/themes'
+import { getThemeDefinition } from '@/lib/themes'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/store/AuthContext'
 import { useSanctuary } from '@/store/SanctuaryContext'
@@ -32,15 +37,30 @@ interface NavItem {
   icon: typeof Home
 }
 
-const navItems: NavItem[] = [
-  { id: 'today', label: 'Today', icon: Home },
-  { id: 'wellness', label: 'Wellness', icon: HeartPulse },
-  { id: 'calendar', label: 'Calendar', icon: Calendar },
-  { id: 'groceries', label: 'Groceries', icon: ShoppingBasket },
-  { id: 'skin-hair', label: 'Skin & Hair', icon: Droplets },
-  { id: 'notebook', label: 'Notebook', icon: NotebookText },
-  { id: 'money', label: 'Money', icon: IndianRupee },
-  { id: 'growth', label: 'Growth', icon: Sparkles },
+interface NavGroup {
+  label: string
+  items: NavItem[]
+}
+
+const navGroups: NavGroup[] = [
+  {
+    label: 'Daily',
+    items: [
+      { id: 'today', label: 'Today', icon: Home },
+      { id: 'calendar', label: 'Calendar', icon: Calendar },
+      { id: 'groceries', label: 'Groceries', icon: ShoppingBasket },
+      { id: 'skin-hair', label: 'Skin & Hair', icon: Droplets },
+    ],
+  },
+  {
+    label: 'Life & Growth',
+    items: [
+      { id: 'wellness', label: 'Wellness', icon: HeartPulse },
+      { id: 'notebook', label: 'Notebook', icon: NotebookText },
+      { id: 'money', label: 'Money', icon: IndianRupee },
+      { id: 'growth', label: 'Growth', icon: Sparkles },
+    ],
+  },
 ]
 
 interface SidebarProps {
@@ -68,9 +88,29 @@ export function Sidebar({
 }: SidebarProps) {
   const { state, actions, meta } = useSanctuary()
   const { configured, user, signOut, leaveGuestMode } = useAuth()
-  const todayPillars = calculateDayPillars(state, getLocalDateKey()).pillars
+  const [todayKey] = useState(() => getLocalDateKey())
+  const todayPillars = useMemo(
+    () => calculateDayPillars(state, todayKey).pillars,
+    [state, todayKey],
+  )
+  const expiryBadges = useMemo(() => {
+    const alerts = getExpiringAlerts(state, todayKey)
+    const groceryAlerts = alerts.filter((a) => a.kind === 'grocery')
+    const productAlerts = alerts.filter((a) => a.kind === 'product')
+    return {
+      groceries: {
+        count: groceryAlerts.length,
+        hasExpired: groceryAlerts.some((a) => a.tone === 'expired'),
+      },
+      'skin-hair': {
+        count: productAlerts.length,
+        hasExpired: productAlerts.some((a) => a.tone === 'expired'),
+      },
+    }
+  }, [state, todayKey])
 
   const isCompact = collapsed && !isDrawer
+  const isDark = getThemeDefinition(state.settings.theme).mode === 'dark'
 
   function handleNav(id: RouteId) {
     onNavigate(id)
@@ -87,12 +127,12 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        'glass-chrome flex shrink-0 flex-col border-r transition-[width] duration-200',
+        'glass-chrome flex shrink-0 flex-col transition-[width] duration-200',
         isDrawer
-          ? 'h-full w-72 max-w-[85vw] gap-5 px-4 py-5'
+          ? 'h-full w-72 max-w-[85vw] gap-5 border-r px-4 py-5'
           : cn(
-              'sticky top-0 hidden h-screen gap-5 py-6 lg:flex',
-              isCompact ? 'w-[76px] px-2.5' : 'w-60 px-4',
+              'sticky top-3 my-3 ml-3 hidden h-[calc(100vh-1.5rem)] gap-4 rounded-[22px] py-5 lg:flex',
+              isCompact ? 'w-[74px] px-2.5' : 'w-[244px] px-3.5',
             ),
       )}
     >
@@ -186,107 +226,167 @@ export function Sidebar({
         ) : null}
       </div>
 
-      {/* Clean 8-route zero-duplicate navigation */}
+      {/* Grouped macOS Sidebar navigation with idle/hover chunk prefetching */}
       <nav
         data-lenis-prevent
         aria-label="Main navigation"
-        className="flex flex-1 flex-col gap-1 overflow-y-auto pr-0.5"
+        className="flex flex-1 flex-col gap-4 overflow-y-auto pr-0.5"
       >
-        {navItems.map(({ id, label, icon: Icon }) => {
-          const active = activeRoute === id
-          return (
-            <a
-              key={id}
-              href={routeHref(id)}
-              title={isCompact ? label : undefined}
-              aria-current={active ? 'page' : undefined}
-              onClick={(e) => {
-                e.preventDefault()
-                handleNav(id)
-              }}
-              className={cn(
-                'flex items-center rounded-2xl text-[13.5px] transition-colors',
-                isCompact ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5',
-                active
-                  ? 'pill-active font-medium shadow-soft'
-                  : 'text-brown-600 hover:bg-cream-200/70 hover:text-brown-700',
-              )}
-            >
-              <Icon size={17} strokeWidth={active ? 2.2 : 1.75} className="shrink-0" />
-              {!isCompact ? <span className="truncate">{label}</span> : null}
-            </a>
-          )
-        })}
-      </nav>
-
-      {/* Footer: Themes, Settings, Account */}
-      <div className="space-y-2 border-t border-cream-300/60 pt-3">
-        {!isCompact ? (
-          <div
-            className="flex items-center justify-between gap-2 px-1"
-            role="group"
-            aria-label="Quick theme switcher"
-          >
-            <span className="text-[11px] font-medium text-[var(--ink-muted)]">Theme</span>
-            <div className="flex items-center gap-1">
-              {THEMES.map((t) => {
-                const active = state.settings.theme === t.id
+        {navGroups.map((group) => (
+          <div key={group.label} className="space-y-1">
+            {!isCompact ? (
+              <p className="px-3 pb-0.5 text-[10.5px] font-semibold tracking-wide text-[var(--ink-muted)]/85">
+                {group.label}
+              </p>
+            ) : null}
+            <div className="flex flex-col gap-0.5">
+              {group.items.map(({ id, label, icon: Icon }) => {
+                const active = activeRoute === id
+                const badge =
+                  id === 'groceries'
+                    ? expiryBadges.groceries
+                    : id === 'skin-hair'
+                      ? expiryBadges['skin-hair']
+                      : null
+                const badgeActive = badge && badge.count > 0
                 return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    title={`${t.name} (${t.mode})`}
-                    aria-label={`Switch to ${t.name} theme`}
-                    aria-pressed={active}
-                    onClick={() => actions.updateSettings({ theme: t.id })}
-                    className={cn(
-                      'relative h-4 w-4 rounded-full border transition-transform cursor-pointer hover:scale-110',
-                      active
-                        ? 'scale-110 ring-2 ring-[var(--accent-main)] ring-offset-1 ring-offset-cream-50'
-                        : 'border-cream-300',
-                    )}
-                    style={{
-                      background: `linear-gradient(135deg, ${t.preview.canvas} 45%, ${t.preview.accent} 45%)`,
+                  <a
+                    key={id}
+                    href={routeHref(id)}
+                    title={
+                      isCompact
+                        ? badgeActive
+                          ? `${label} (${badge.count} expiring)`
+                          : label
+                        : undefined
+                    }
+                    aria-current={active ? 'page' : undefined}
+                    onMouseEnter={() => prefetchRoute(id)}
+                    onFocus={() => prefetchRoute(id)}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      handleNav(id)
                     }}
-                  />
+                    className={cn(
+                      'relative flex items-center rounded-xl text-[13.5px] transition-all duration-150',
+                      isCompact ? 'justify-center px-2 py-2.5' : 'gap-2.5 px-3 py-2',
+                      active
+                        ? 'pill-active font-medium shadow-soft'
+                        : 'text-brown-600 hover:bg-cream-200/65 hover:text-brown-700',
+                    )}
+                  >
+                    <Icon size={16.5} strokeWidth={active ? 2.2 : 1.75} className="shrink-0" />
+                    {!isCompact ? <span className="min-w-0 flex-1 truncate">{label}</span> : null}
+                    {badgeActive ? (
+                      isCompact ? (
+                        <span
+                          aria-label={`${badge.count} expiring`}
+                          className={cn(
+                            'absolute right-1.5 top-1.5 h-2 w-2 rounded-full',
+                            badge.hasExpired ? 'bg-rose-500' : 'bg-amber-500',
+                          )}
+                        />
+                      ) : (
+                        <span
+                          title={`${badge.count} expired or expiring soon`}
+                          className={cn(
+                            'font-metric inline-flex min-w-[20px] shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none',
+                            active
+                              ? 'bg-white/20 text-current'
+                              : badge.hasExpired
+                                ? 'status-danger'
+                                : 'status-warn',
+                          )}
+                        >
+                          {badge.count}
+                        </span>
+                      )
+                    ) : null}
+                  </a>
                 )
               })}
             </div>
           </div>
-        ) : null}
+        ))}
+      </nav>
 
-        <a
-          href={routeHref('settings')}
-          title={isCompact ? 'Settings' : undefined}
-          aria-current={activeRoute === 'settings' ? 'page' : undefined}
-          onClick={(e) => {
-            e.preventDefault()
-            handleNav('settings')
-          }}
-          className={cn(
-            'flex items-center rounded-2xl text-[13.5px] transition-colors',
-            isCompact ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5',
-            activeRoute === 'settings'
-              ? 'pill-active font-medium shadow-soft'
-              : 'text-brown-600 hover:bg-cream-200/70 hover:text-brown-700',
-          )}
-        >
-          <Settings size={17} strokeWidth={activeRoute === 'settings' ? 2.2 : 1.75} className="shrink-0" />
-          {!isCompact ? <span>Settings</span> : null}
-        </a>
+      {/* Compact unified Finora-style footer: Settings + Light/Dark toggle, then Profile bar */}
+      <div className="space-y-2 border-t border-cream-300/55 pt-3">
+        <div className={cn('flex items-center gap-1.5', isCompact && 'flex-col')}>
+          <a
+            href={routeHref('settings')}
+            title={isCompact ? 'Settings' : undefined}
+            aria-current={activeRoute === 'settings' ? 'page' : undefined}
+            onMouseEnter={() => prefetchRoute('settings')}
+            onFocus={() => prefetchRoute('settings')}
+            onClick={(e) => {
+              e.preventDefault()
+              handleNav('settings')
+            }}
+            className={cn(
+              'flex items-center rounded-xl text-[13.5px] transition-all duration-150',
+              isCompact ? 'justify-center px-2 py-2.5' : 'min-w-0 flex-1 gap-2.5 px-3 py-2',
+              activeRoute === 'settings'
+                ? 'pill-active font-medium shadow-soft'
+                : 'text-brown-600 hover:bg-cream-200/65 hover:text-brown-700',
+            )}
+          >
+            <Settings size={16.5} strokeWidth={activeRoute === 'settings' ? 2.2 : 1.75} className="shrink-0" />
+            {!isCompact ? <span className="truncate">Settings</span> : null}
+          </a>
+
+          <button
+            type="button"
+            onClick={() => actions.updateSettings({ theme: isDark ? 'pearl' : 'twilight' })}
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            className={cn(
+              'flex shrink-0 items-center justify-center rounded-xl border border-cream-300/70 bg-cream-50/60 text-brown-600 transition-colors hover:bg-cream-200/70 hover:text-brown-700 cursor-pointer',
+              isCompact ? 'h-9 w-9' : 'h-9 w-9',
+            )}
+          >
+            {isDark ? <Sun size={15.5} /> : <Moon size={15.5} />}
+          </button>
+        </div>
 
         {configured && user ? (
           <div
             className={cn(
-              'flex items-center rounded-2xl bg-cream-100/75',
+              'flex items-center rounded-xl bg-cream-200/55 border border-cream-300/50',
               isCompact ? 'justify-center p-1.5' : 'justify-between gap-2 px-2.5 py-2',
             )}
           >
-            <div className="flex min-w-0 items-center gap-2">
-              <UserButton appearance={{ elements: { avatarBox: 'h-7 w-7' } }} />
+            <div className="relative flex min-w-0 items-center gap-2">
+              <div className="relative shrink-0">
+                <UserButton appearance={{ elements: { avatarBox: 'h-7 w-7' } }} />
+                <span
+                  title={
+                    meta.syncStatus.phase === 'conflict'
+                      ? 'Sync conflict — review in Settings'
+                      : meta.syncStatus.phase === 'error'
+                        ? 'Sync failed — retry in Settings'
+                        : meta.syncStatus.phase === 'syncing'
+                          ? 'Syncing…'
+                          : meta.syncStatus.phase === 'pending'
+                            ? 'Unsynced changes pending'
+                            : 'Cloud synced'
+                  }
+                  aria-label="Sync status"
+                  className={cn(
+                    'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-cream-50',
+                    meta.syncStatus.phase === 'conflict' || meta.syncStatus.phase === 'error'
+                      ? 'bg-rose-500'
+                      : meta.syncStatus.phase === 'syncing'
+                        ? 'bg-sky-500 animate-pulse'
+                        : meta.syncStatus.phase === 'pending'
+                          ? 'bg-amber-500'
+                          : 'bg-emerald-500',
+                  )}
+                />
+              </div>
               {!isCompact ? (
                 <span className="truncate text-xs font-medium text-brown-700">
-                  {user.name || user.email}
+                  {state.settings.name || user.name || user.email}
                 </span>
               ) : null}
             </div>
@@ -308,7 +408,7 @@ export function Sidebar({
             onClick={leaveGuestMode}
             title={isCompact ? 'Sign in to sync' : undefined}
             className={cn(
-              'flex w-full items-center rounded-2xl text-xs font-medium text-[var(--accent-deep)] transition-colors hover:bg-[var(--accent-soft)] cursor-pointer',
+              'flex w-full items-center rounded-xl text-xs font-medium text-[var(--accent-deep)] transition-colors hover:bg-[var(--accent-soft)] cursor-pointer',
               isCompact ? 'justify-center p-2.5' : 'gap-2.5 px-3 py-2 text-left',
             )}
           >

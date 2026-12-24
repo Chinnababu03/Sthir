@@ -5,23 +5,26 @@ import {
   HeartPulse,
   Home,
   IndianRupee,
-  Layers,
+  Keyboard,
+  Moon,
   NotebookText,
-  Palette,
   PanelLeft,
   Plus,
   Search,
   Settings,
   ShoppingBasket,
   Sparkles,
-  Wind,
+  Sun,
+  Zap,
 } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useDialogFocus } from '@/hooks/useDialogFocus'
+import { formatINR, formatShortDate, formatTime12h } from '@/lib/format'
+import { getLocalDateKey } from '@/lib/gamification'
 import { prefersReducedMotion } from '@/lib/motion'
-import { THEMES } from '@/lib/themes'
+import { parseQuickCapture } from '@/lib/quickCapture'
+import { getThemeDefinition } from '@/lib/themes'
 import { cn } from '@/lib/utils'
-import { VANTA_EFFECTS } from '@/lib/vantaThemes'
 import { useSanctuary } from '@/store/SanctuaryContext'
 import type { RouteId } from '@/types'
 import { useLenisControl } from './LenisProvider'
@@ -40,6 +43,8 @@ interface CommandPaletteProps {
   onClose: () => void
   onNavigate: (route: RouteId) => void
   onOpenCreate: () => void
+  onOpenShortcuts?: () => void
+  onOpenReview?: () => void
 }
 
 export function CommandPalette({
@@ -47,6 +52,8 @@ export function CommandPalette({
   onClose,
   onNavigate,
   onOpenCreate,
+  onOpenShortcuts,
+  onOpenReview,
 }: CommandPaletteProps) {
   const { state, actions } = useSanctuary()
   const { pause, resume } = useLenisControl()
@@ -58,30 +65,29 @@ export function CommandPalette({
 
   const commands = useMemo<CommandItem[]>(() => {
     const nav: CommandItem[] = [
-      { id: 'nav-today', group: 'Navigate', label: 'Today', hint: 'Daily home', icon: Home, action: () => onNavigate('today') },
-      { id: 'nav-wellness', group: 'Navigate', label: 'Wellness', hint: 'Steps, sleep, breath', icon: HeartPulse, action: () => onNavigate('wellness') },
-      { id: 'nav-calendar', group: 'Navigate', label: 'Calendar', hint: 'Monthly schedule', icon: Calendar, action: () => onNavigate('calendar') },
-      { id: 'nav-groceries', group: 'Navigate', label: 'Groceries', hint: 'Pantry checklist', icon: ShoppingBasket, action: () => onNavigate('groceries') },
-      { id: 'nav-skin', group: 'Navigate', label: 'Skin & Hair', hint: 'Weekly routine', icon: Droplets, action: () => onNavigate('skin-hair') },
-      { id: 'nav-notebook', group: 'Navigate', label: 'Notebook', hint: 'Journal, books, goals', icon: NotebookText, action: () => onNavigate('notebook') },
-      { id: 'nav-money', group: 'Navigate', label: 'Money', hint: '₹ KPIs & tracker', icon: IndianRupee, action: () => onNavigate('money') },
-      { id: 'nav-growth', group: 'Navigate', label: 'Growth', hint: 'Rules, forest, activity', icon: Sparkles, action: () => onNavigate('growth') },
+      { id: 'nav-today', group: 'Navigate', label: 'Today', hint: '⌥1', icon: Home, action: () => onNavigate('today') },
+      { id: 'nav-calendar', group: 'Navigate', label: 'Calendar', hint: '⌥2', icon: Calendar, action: () => onNavigate('calendar') },
+      { id: 'nav-groceries', group: 'Navigate', label: 'Groceries', hint: '⌥3', icon: ShoppingBasket, action: () => onNavigate('groceries') },
+      { id: 'nav-skin', group: 'Navigate', label: 'Skin & Hair', hint: '⌥4', icon: Droplets, action: () => onNavigate('skin-hair') },
+      { id: 'nav-wellness', group: 'Navigate', label: 'Wellness', hint: '⌥5', icon: HeartPulse, action: () => onNavigate('wellness') },
+      { id: 'nav-notebook', group: 'Navigate', label: 'Notebook', hint: '⌥6', icon: NotebookText, action: () => onNavigate('notebook') },
+      { id: 'nav-money', group: 'Navigate', label: 'Money', hint: '⌥7', icon: IndianRupee, action: () => onNavigate('money') },
+      { id: 'nav-growth', group: 'Navigate', label: 'Growth', hint: '⌥8', icon: Sparkles, action: () => onNavigate('growth') },
       { id: 'nav-settings', group: 'Navigate', label: 'Settings', hint: 'Themes & sync', icon: Settings, action: () => onNavigate('settings') },
     ]
+
+    const isDark = getThemeDefinition(state.settings.theme).mode === 'dark'
 
     const quick: CommandItem[] = [
       { id: 'act-create', group: 'Actions', label: 'Create new entry', hint: 'Habit, goal, note…', icon: Plus, action: onOpenCreate },
       {
-        id: 'act-surface',
+        id: 'act-appearance',
         group: 'Actions',
-        label:
-          state.settings.surfaceStyle === 'frost'
-            ? 'Switch to Solid Paper surface'
-            : 'Switch to Frost Glass surface',
-        icon: Layers,
+        label: isDark ? 'Switch to Light mode' : 'Switch to Dark mode',
+        icon: isDark ? Sun : Moon,
         action: () =>
           actions.updateSettings({
-            surfaceStyle: state.settings.surfaceStyle === 'frost' ? 'paper' : 'frost',
+            theme: isDark ? 'pearl' : 'twilight',
           }),
       },
       {
@@ -92,39 +98,126 @@ export function CommandPalette({
         action: () =>
           actions.updateSettings({ sidebarCollapsed: !state.settings.sidebarCollapsed }),
       },
+      ...(onOpenReview
+        ? [
+            {
+              id: 'act-review',
+              group: 'Actions',
+              label: 'Sunday Reset — Weekly Review',
+              hint: 'Digest',
+              icon: Sparkles,
+              action: onOpenReview,
+            },
+          ]
+        : []),
+      ...(onOpenShortcuts
+        ? [
+            {
+              id: 'act-shortcuts',
+              group: 'Actions',
+              label: 'Keyboard shortcuts',
+              hint: '?',
+              icon: Keyboard,
+              action: onOpenShortcuts,
+            },
+          ]
+        : []),
     ]
 
-    const themes: CommandItem[] = THEMES.map((t) => ({
-      id: `theme-${t.id}`,
-      group: 'Themes',
-      label: `Theme: ${t.name}`,
-      hint: t.mode,
-      icon: Palette,
-      action: () => actions.updateSettings({ theme: t.id }),
-    }))
-
-    const vanta: CommandItem[] = VANTA_EFFECTS.map((ef) => ({
-      id: `vanta-${ef.id}`,
-      group: 'Backdrop',
-      label: `Backdrop: ${ef.label}`,
-      hint: ef.description,
-      icon: Wind,
-      action: () => actions.updateSettings({ vantaEffect: ef.id }),
-    }))
-
-    return [...nav, ...quick, ...themes, ...vanta]
-  }, [actions, onNavigate, onOpenCreate, state.settings.sidebarCollapsed, state.settings.surfaceStyle])
+    return [...nav, ...quick]
+  }, [
+    actions,
+    onNavigate,
+    onOpenCreate,
+    onOpenReview,
+    onOpenShortcuts,
+    state.settings.sidebarCollapsed,
+    state.settings.theme,
+  ])
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return commands
-    return commands.filter(
-      (item) =>
-        item.label.toLowerCase().includes(q) ||
-        item.group.toLowerCase().includes(q) ||
-        (item.hint?.toLowerCase().includes(q) ?? false),
-    )
-  }, [commands, query])
+    const q = query.trim()
+    const lower = q.toLowerCase()
+    const matches = lower
+      ? commands.filter(
+          (item) =>
+            item.label.toLowerCase().includes(lower) ||
+            item.group.toLowerCase().includes(lower) ||
+            (item.hint?.toLowerCase().includes(lower) ?? false),
+        )
+      : commands
+
+    const todayKey = getLocalDateKey()
+    const parsed = parseQuickCapture(q, todayKey)
+    if (!parsed) return matches
+
+    let quickItem: CommandItem
+    if (parsed.kind === 'expense') {
+      quickItem = {
+        id: 'qc-expense',
+        group: 'Quick capture',
+        label: `Log ${formatINR(parsed.amount)} — ${parsed.label}`,
+        hint: parsed.category,
+        icon: Zap,
+        action: () => {
+          actions.addFinanceEntry({
+            label: parsed.label,
+            amount: parsed.amount,
+            kind: 'expense',
+            category: parsed.category,
+            date: parsed.date,
+          })
+          actions.notify('Expense logged', `${formatINR(parsed.amount)} · ${parsed.label}`, 'sage')
+        },
+      }
+    } else if (parsed.kind === 'grocery') {
+      quickItem = {
+        id: 'qc-grocery',
+        group: 'Quick capture',
+        label: `Add grocery: ${parsed.label}`,
+        hint: parsed.expiryDate ? `Exp ${formatShortDate(parsed.expiryDate)}` : 'List',
+        icon: ShoppingBasket,
+        action: () => {
+          actions.addGrocery({
+            label: parsed.label,
+            category: parsed.category,
+            expiryDate: parsed.expiryDate,
+          })
+          actions.notify('Grocery added', parsed.label, 'sage')
+        },
+      }
+    } else if (parsed.kind === 'reminder') {
+      quickItem = {
+        id: 'qc-reminder',
+        group: 'Quick capture',
+        label: `Remind: ${parsed.title}`,
+        hint: parsed.dueDate ? formatShortDate(parsed.dueDate) : 'Today',
+        icon: Zap,
+        action: () => {
+          actions.addReminder({ title: parsed.title, dueDate: parsed.dueDate })
+          actions.notify('Reminder added', parsed.title, 'sage')
+        },
+      }
+    } else {
+      quickItem = {
+        id: 'qc-event',
+        group: 'Quick capture',
+        label: `Schedule: ${parsed.title}`,
+        hint: `${formatShortDate(parsed.date)}${parsed.time ? ` ${formatTime12h(parsed.time)}` : ''}`,
+        icon: Calendar,
+        action: () => {
+          actions.addCalendarEvent({
+            title: parsed.title,
+            date: parsed.date,
+            time: parsed.time,
+          })
+          actions.notify('Event scheduled', parsed.title, 'sage')
+        },
+      }
+    }
+
+    return [quickItem, ...matches]
+  }, [actions, commands, query])
 
   const clampedIdx = filtered.length > 0 ? Math.min(activeIdx, filtered.length - 1) : 0
   const activeOptionId = filtered[clampedIdx] ? `${listboxId}-${filtered[clampedIdx].id}` : undefined
@@ -219,7 +312,7 @@ export function CommandPalette({
               setQuery(e.target.value)
               setActiveIdx(0)
             }}
-            placeholder="Jump to a screen, theme, or backdrop…"
+            placeholder="Search, or try “₹180 coffee”, “Paneer exp 29/12”, “Dentist Fri 10am”…"
             aria-label="Search commands"
             className="w-full bg-transparent text-sm text-brown-700 placeholder:text-[var(--ink-muted)] focus-visible:ring-0 focus-visible:ring-offset-0"
           />
@@ -282,6 +375,24 @@ export function CommandPalette({
               )
             })
           )}
+        </div>
+
+        {/* macOS Spotlight keyboard hint footer */}
+        <div className="flex items-center justify-between border-t border-cream-300/50 bg-cream-50/35 px-4 py-2 text-[10.5px] text-[var(--ink-muted)]">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded bg-cream-200/80 px-1 py-0.5 font-sans text-[10px]">↑↓</kbd>
+              Navigate
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded bg-cream-200/80 px-1 py-0.5 font-sans text-[10px]">↵</kbd>
+              Open
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1">
+            <kbd className="rounded bg-cream-200/80 px-1.5 py-0.5 font-sans text-[10px]">esc</kbd>
+            Close
+          </span>
         </div>
       </div>
     </div>

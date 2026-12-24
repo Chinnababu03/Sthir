@@ -65,6 +65,27 @@ export interface VantaEnableInput {
   reducedTransparency: boolean
   hidden: boolean
   webglSupported: boolean
+  /** When false (mobile/low-memory/saveData), skips loading WebGL three.js chunk. */
+  capableDevice?: boolean
+}
+
+/**
+ * Checks whether the current device can comfortably run a live Vanta WebGL canvas
+ * without draining battery, spinning laptop fans, or stalling mobile paint.
+ */
+export function isVantaCapableDevice(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false
+  if (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+    return false
+  }
+  const nav = navigator as Navigator & {
+    deviceMemory?: number
+    connection?: { saveData?: boolean }
+  }
+  if (nav.connection?.saveData) return false
+  if (typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 4) return false
+  if (typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 4) return false
+  return true
 }
 
 /** Pure gate for mounting a live Vanta.js WebGL backdrop. */
@@ -75,7 +96,8 @@ export function shouldEnableVanta(opts: VantaEnableInput): boolean {
     !opts.reducedMotion &&
     !opts.reducedTransparency &&
     !opts.hidden &&
-    opts.webglSupported
+    opts.webglSupported &&
+    (opts.capableDevice ?? true)
   )
 }
 

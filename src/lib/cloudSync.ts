@@ -8,6 +8,9 @@ export interface SyncResult<T = void> {
   data?: T
   error?: string
   newerSchema?: boolean
+  /** True when another device updated the cloud snapshot since our last pull/push. */
+  conflict?: boolean
+  serverUpdatedAt?: string
 }
 
 /**
@@ -45,18 +48,58 @@ export async function ensureProfile(userId: string, state: SanctuaryState): Prom
   return { ok: true }
 }
 
-/** Pushes the current validated SanctuaryState to `sanctuary.sanctuary_snapshots`. */
+/**
+ * Pushes the current validated SanctuaryState to `sanctuary.sanctuary_snapshots`
+ * with optimistic concurrency protection. When `expectedUpdatedAt` is passed (and `force`
+ * is false), refuses to overwrite if another device wrote a newer server snapshot.
+ */
 export async function pushSnapshotToCloud(
   state: SanctuaryState,
   userId?: string,
+  options?: { expectedUpdatedAt?: string | null; force?: boolean },
 ): Promise<SyncResult<string>> {
   const client = getSupabaseClient()
   if (!client) return { ok: false, error: 'Database is not configured.' }
   if (!userId) return { ok: false, error: 'Sign in first to sync to the cloud.' }
 
+  if (!options?.force && options?.expectedUpdatedAt !== undefined) {
+    const { data: head, error: headErr } = await client
+      .from('sanctuary_snapshots')
+      .select('updated_at, schema_version')
+      .eq('user_id', userId)
+      .maybeSingle()
+
+    if (headErr) {
+      if (import.meta.env.DEV) console.warn('[Sthir Sync:check]', headErr.code, headErr.message)
+      return {
+        ok: false,
+        error: 'Offline or unable to reach cloud. Changes remain saved on this device.',
+      }
+    }
+
+    if (head) {
+      if (head.schema_version > SCHEMA_VERSION) {
+        return {
+          ok: false,
+          newerSchema: true,
+          error: 'A newer version of Sthir saved your cloud data. Refresh before syncing.',
+        }
+      }
+      if (options.expectedUpdatedAt === null || head.updated_at !== options.expectedUpdatedAt) {
+        return {
+          ok: false,
+          conflict: true,
+          serverUpdatedAt: head.updated_at,
+          error: 'Another device updated your cloud data. Choose whether to pull or overwrite.',
+        }
+      }
+    }
+  }
+
   const profileRes = await ensureProfile(userId, state)
   if (!profileRes.ok) return { ok: false, error: profileRes.error }
 
+  const nextUpdatedAt = new Date().toISOString()
   const { data, error } = await client
     .from('sanctuary_snapshots')
     .upsert(
@@ -64,7 +107,7 @@ export async function pushSnapshotToCloud(
         user_id: userId,
         schema_version: SCHEMA_VERSION,
         state,
-        updated_at: new Date().toISOString(),
+        updated_at: nextUpdatedAt,
       },
       { onConflict: 'user_id' },
     )
@@ -75,7 +118,7 @@ export async function pushSnapshotToCloud(
     if (import.meta.env.DEV) console.warn('[Sthir Sync:push]', error.code, error.message)
     return { ok: false, error: 'Could not save to cloud right now. Your changes stay safe locally.' }
   }
-  return { ok: true, data: data?.updated_at }
+  return { ok: true, data: data?.updated_at ?? nextUpdatedAt }
 }
 
 /**

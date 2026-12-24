@@ -1,9 +1,10 @@
 import gsap from 'gsap'
 import { Check, ChevronLeft, ChevronRight, PiggyBank, Plus, Trash2 } from 'lucide-react'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Modal } from '@/components/ui/modal'
+import { SegmentedPill } from '@/components/ui/segmented-pill'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
 import { computeLocalMoneyKpis } from '@/lib/finoraKpis'
 import { prefersReducedMotion } from '@/lib/motion'
@@ -91,23 +92,41 @@ export function MoneyView() {
   const monthLabel = formatMonthYear(monthDate)
   const weekRange = getWeekRange(weekAnchor)
 
-  // Entries strictly filtered to active window
-  const monthEntries = state.finance.filter((f) => f.date.startsWith(yearMonthKey))
-  const weekEntries = state.finance.filter(
-    (f) => f.date >= weekRange.startKey && f.date <= weekRange.endKey,
+  // Entries strictly filtered to active window (memoized for smooth Mac-native switching)
+  const monthEntries = useMemo(
+    () => state.finance.filter((f) => f.date.startsWith(yearMonthKey)),
+    [state.finance, yearMonthKey],
+  )
+  const weekEntries = useMemo(
+    () =>
+      state.finance.filter(
+        (f) => f.date >= weekRange.startKey && f.date <= weekRange.endKey,
+      ),
+    [state.finance, weekRange.startKey, weekRange.endKey],
   )
   const scopedEntries = mode === 'month' ? monthEntries : weekEntries
 
-  const monthExpenses = monthEntries
-    .filter((f) => f.kind === 'expense')
-    .reduce((sum, f) => sum + f.amount, 0)
-  const monthSavings = monthEntries
-    .filter((f) => f.kind === 'saving')
-    .reduce((sum, f) => sum + f.amount, 0)
+  const monthExpenses = useMemo(
+    () => monthEntries.filter((f) => f.kind === 'expense').reduce((sum, f) => sum + f.amount, 0),
+    [monthEntries],
+  )
+  const monthSavings = useMemo(
+    () => monthEntries.filter((f) => f.kind === 'saving').reduce((sum, f) => sum + f.amount, 0),
+    [monthEntries],
+  )
 
-  const paidBills = state.money.bills.filter((b) => b.paidMonths.includes(yearMonthKey))
-  const paidBillsTotal = paidBills.reduce((sum, b) => sum + b.amountInr, 0)
-  const allBillsTotal = state.money.bills.reduce((sum, b) => sum + b.amountInr, 0)
+  const paidBills = useMemo(
+    () => state.money.bills.filter((b) => b.paidMonths.includes(yearMonthKey)),
+    [state.money.bills, yearMonthKey],
+  )
+  const paidBillsTotal = useMemo(
+    () => paidBills.reduce((sum, b) => sum + b.amountInr, 0),
+    [paidBills],
+  )
+  const allBillsTotal = useMemo(
+    () => state.money.bills.reduce((sum, b) => sum + b.amountInr, 0),
+    [state.money.bills],
+  )
 
   // Non-double-counting formula: checking a bill toggles paidMonths only (no duplicate FinanceEntry).
   const monthOutflow = monthExpenses + paidBillsTotal
@@ -145,27 +164,30 @@ export function MoneyView() {
     .reduce((sum, f) => sum + f.amount, 0)
 
   // Category totals (month expenses + paid bills combined)
-  const categoryTotals: Record<MoneyCategory, number> = {
-    Groceries: 0,
-    Rent: 0,
-    'Petrol & Travel': 0,
-    'Bills & EMI': 0,
-    'Fun & Eating Out': 0,
-    Clothes: 0,
-    Other: 0,
-  }
-  for (const entry of scopedEntries) {
-    if (entry.kind !== 'expense') continue
-    const key = MONEY_CATEGORIES.includes(entry.category as MoneyCategory)
-      ? (entry.category as MoneyCategory)
-      : 'Other'
-    categoryTotals[key] += entry.amount
-  }
-  if (mode === 'month') {
-    for (const bill of paidBills) {
-      categoryTotals[bill.category] += bill.amountInr
+  const categoryTotals = useMemo<Record<MoneyCategory, number>>(() => {
+    const totals: Record<MoneyCategory, number> = {
+      Groceries: 0,
+      Rent: 0,
+      'Petrol & Travel': 0,
+      'Bills & EMI': 0,
+      'Fun & Eating Out': 0,
+      Clothes: 0,
+      Other: 0,
     }
-  }
+    for (const entry of scopedEntries) {
+      if (entry.kind !== 'expense') continue
+      const key = MONEY_CATEGORIES.includes(entry.category as MoneyCategory)
+        ? (entry.category as MoneyCategory)
+        : 'Other'
+      totals[key] += entry.amount
+    }
+    if (mode === 'month') {
+      for (const bill of paidBills) {
+        totals[bill.category] += bill.amountInr
+      }
+    }
+    return totals
+  }, [scopedEntries, mode, paidBills])
 
   const barScaleDenom = Math.max(
     mode === 'month' ? income : weekExpensesTotal,
@@ -174,24 +196,28 @@ export function MoneyView() {
   )
 
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
-  const weeklyBuckets = [
-    { week: 'W1', start: 1, end: 7 },
-    { week: 'W2', start: 8, end: 14 },
-    { week: 'W3', start: 15, end: 21 },
-    { week: 'W4', start: 22, end: 28 },
-    { week: 'W5', start: 29, end: daysInMonth },
-  ]
-    .filter((b) => b.start <= daysInMonth)
-    .map((bucket) => ({
-      week: bucket.week,
-      amount: monthEntries
-        .filter((e) => {
-          if (e.kind !== 'expense') return false
-          const day = Number(e.date.slice(8, 10))
-          return day >= bucket.start && day <= bucket.end
-        })
-        .reduce((sum, e) => sum + e.amount, 0),
-    }))
+  const weeklyBuckets = useMemo(
+    () =>
+      [
+        { week: 'W1', start: 1, end: 7 },
+        { week: 'W2', start: 8, end: 14 },
+        { week: 'W3', start: 15, end: 21 },
+        { week: 'W4', start: 22, end: 28 },
+        { week: 'W5', start: 29, end: daysInMonth },
+      ]
+        .filter((b) => b.start <= daysInMonth)
+        .map((bucket) => ({
+          week: bucket.week,
+          amount: monthEntries
+            .filter((e) => {
+              if (e.kind !== 'expense') return false
+              const day = Number(e.date.slice(8, 10))
+              return day >= bucket.start && day <= bucket.end
+            })
+            .reduce((sum, e) => sum + e.amount, 0),
+        })),
+    [daysInMonth, monthEntries],
+  )
 
   function shiftPeriod(delta: number) {
     if (mode === 'month') {
@@ -294,36 +320,16 @@ export function MoneyView() {
       <div className="flex flex-wrap items-center justify-between gap-3 px-1" data-motion="reveal">
         <div className="flex flex-wrap items-center gap-3">
           {source === 'local' ? (
-            <div
-              role="tablist"
-              aria-label="Money timeframe"
-              className="glass-chrome inline-flex gap-1 rounded-full p-1"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'month'}
-                onClick={() => setMode('month')}
-                className={cn(
-                  'rounded-full px-3.5 py-1 text-xs font-medium cursor-pointer',
-                  mode === 'month' ? 'pill-active' : 'text-brown-600',
-                )}
-              >
-                Month
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'week'}
-                onClick={() => setMode('week')}
-                className={cn(
-                  'rounded-full px-3.5 py-1 text-xs font-medium cursor-pointer',
-                  mode === 'week' ? 'pill-active' : 'text-brown-600',
-                )}
-              >
-                Week
-              </button>
-            </div>
+            <SegmentedPill
+              ariaLabel="Money timeframe"
+              size="sm"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { id: 'month', label: 'Month' },
+                { id: 'week', label: 'Week' },
+              ]}
+            />
           ) : null}
 
           <button
@@ -349,39 +355,19 @@ export function MoneyView() {
           </button>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Money data source"
-          className="glass-chrome inline-flex gap-1 rounded-full p-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={source === 'finora'}
-            onClick={() => {
-              setMode('month')
-              setSource('finora')
-            }}
-            className={cn(
-              'rounded-full px-3.5 py-1 text-xs font-medium cursor-pointer',
-              source === 'finora' ? 'pill-active' : 'text-brown-600',
-            )}
-          >
-            Finora KPIs
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={source === 'local'}
-            onClick={() => setSource('local')}
-            className={cn(
-              'rounded-full px-3.5 py-1 text-xs font-medium cursor-pointer',
-              source === 'local' ? 'pill-active' : 'text-brown-600',
-            )}
-          >
-            Local Tracker
-          </button>
-        </div>
+        <SegmentedPill
+          ariaLabel="Money data source"
+          size="sm"
+          value={source}
+          onChange={(next) => {
+            if (next === 'finora') setMode('month')
+            setSource(next)
+          }}
+          options={[
+            { id: 'finora', label: 'Finora KPIs' },
+            { id: 'local', label: 'Local Tracker' },
+          ]}
+        />
       </div>
 
       {source === 'finora' ? (

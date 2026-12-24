@@ -1,21 +1,36 @@
-import { Check, Cloud, CloudDownload, CloudUpload, Download, LogIn, LogOut, Moon, RotateCcw, Sun, Upload } from 'lucide-react'
+import {
+  Camera,
+  Cloud,
+  CloudDownload,
+  CloudUpload,
+  Download,
+  FileText,
+  LogIn,
+  LogOut,
+  Minus,
+  Plus,
+  RotateCcw,
+  Upload,
+  User,
+} from 'lucide-react'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardSubtitle, CardTitle } from '@/components/ui/card'
+import { LiquidSwitch } from '@/components/ui/liquid-switch'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
-import { pullSnapshotFromCloud, pushSnapshotToCloud } from '@/lib/cloudSync'
-import { formatFullDate } from '@/lib/format'
+import { pullSnapshotFromCloud } from '@/lib/cloudSync'
+import { formatFullDate, formatTime12h } from '@/lib/format'
+import { getLocalDateKey } from '@/lib/gamification'
+import { isNotificationSupported, requestDigestPermission } from '@/lib/notifications'
 import { SANCTUARY_DB_SCHEMA } from '@/lib/supabase'
-import { FONT_STYLES, SURFACE_STYLES, THEMES } from '@/lib/themes'
-import { VANTA_EFFECTS } from '@/lib/vantaThemes'
 import { MAX_IMPORT_BYTES } from '@/lib/validation'
 import { useAuth } from '@/store/AuthContext'
 import { useSanctuary } from '@/store/SanctuaryContext'
 import { PageHeader } from './PageHeader'
 
 export function SettingsView() {
-  const { state, actions } = useSanctuary()
-  const { configured, user, signOut, leaveGuestMode } = useAuth()
+  const { state, actions, meta } = useSanctuary()
+  const { configured, user, signOut, openUserProfile, leaveGuestMode } = useAuth()
   const rootRef = useRef<HTMLDivElement | null>(null)
   useRouteMotion(rootRef)
   const fileRef = useRef<HTMLInputElement | null>(null)
@@ -24,7 +39,14 @@ export function SettingsView() {
   const [syncMessage, setSyncMessage] = useState('')
   const [syncBusy, setSyncBusy] = useState(false)
 
-  function handleExport() {
+  const displayName = state.settings.name || user?.name || user?.email || 'Your Profile'
+  const initials = displayName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('')
+
+  function handleExportJson() {
     const json = actions.exportBackupJson()
     const blob = new Blob([json], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -34,6 +56,52 @@ export function SettingsView() {
     link.click()
     URL.revokeObjectURL(url)
     actions.notify('Backup exported', 'Saved safely to your downloads.', 'sage')
+  }
+
+  function handleExportMarkdown() {
+    const today = getLocalDateKey()
+    const schedule = state.scheduleItems
+      .filter((s) => s.date === today)
+      .sort((a, b) => a.time.localeCompare(b.time))
+    const water = state.hydrationHistory[today] ?? state.hydration
+    const mood = state.moodHistory.find((m) => m.date === today)?.mood ?? state.mood
+    const energy = state.energyHistory.find((e) => e.date === today)?.value
+
+    const lines = [
+      `# Sthir Daily Summary — ${formatFullDate(today)}`,
+      '',
+      `- **Water:** ${water} / ${state.hydrationTarget} glasses`,
+      `- **Mood:** ${mood}`,
+      energy ? `- **Energy:** ${energy} / 5` : null,
+      state.dayFocus[today] ? `- **Focus:** ${state.dayFocus[today]}` : null,
+      '',
+      '## Schedule',
+      ...(schedule.length
+        ? schedule.map((s) => `- [${s.completed ? 'x' : ' '}] ${formatTime12h(s.time)} — ${s.title}`)
+        : ['- No items scheduled.']),
+      '',
+      '## Habits',
+      ...(state.habits.length
+        ? state.habits.map((h) => {
+            const done = h.completedDates.includes(today)
+            return `- [${done ? 'x' : ' '}] ${h.label}${h.streak > 0 ? ` (${h.streak}d streak)` : ''}`
+          })
+        : ['- No habits added.']),
+      '',
+      '## Trackers',
+      ...(state.trackers.length
+        ? state.trackers.map((t) => `- [${t.completedDates.includes(today) ? 'x' : ' '}] ${t.label}`)
+        : ['- No trackers added.']),
+    ].filter((line): line is string => line !== null)
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `sthir-summary-${today}.md`
+    link.click()
+    URL.revokeObjectURL(url)
+    actions.notify('Daily summary exported', 'Saved as Markdown for Notes or Obsidian.', 'sage')
   }
 
   async function handleImport(event: ChangeEvent<HTMLInputElement>) {
@@ -52,19 +120,25 @@ export function SettingsView() {
     }
   }
 
-  async function handlePush() {
+  async function handlePush(force = false) {
     setSyncBusy(true)
     setSyncMessage('')
-    const res = await pushSnapshotToCloud(state, user?.id)
+    const res = await actions.syncNow(force)
     setSyncBusy(false)
     if (res.ok) {
-      setSyncMessage(
-        res.data ? `Backed up on ${formatFullDate(res.data)}.` : 'Backed up to Supabase.',
-      )
+      setSyncMessage('Synced to cloud.')
       actions.notify('Cloud backup saved', 'Synced safely to your private account.', 'sage')
     } else {
       setSyncMessage(res.error ?? 'Push failed.')
     }
+  }
+
+  async function handleUseCloud() {
+    setSyncBusy(true)
+    setSyncMessage('')
+    const res = await actions.resolveConflictUseCloud()
+    setSyncBusy(false)
+    if (!res.ok) setSyncMessage(res.error ?? 'Could not load cloud copy.')
   }
 
   async function handlePull() {
@@ -80,7 +154,7 @@ export function SettingsView() {
       setSyncMessage('No cloud backup found for this account yet.')
       return
     }
-    actions.applyCloudState(res.data.state)
+    actions.applyCloudState(res.data.state, res.data.updatedAt)
     setSyncMessage(`Restored snapshot from ${formatFullDate(res.data.updatedAt)}.`)
     actions.notify('Cloud backup restored', 'Your devices are in sync.', 'lavender')
   }
@@ -93,320 +167,270 @@ export function SettingsView() {
   }
 
   return (
-    <div ref={rootRef}>
+    <div ref={rootRef} className="mx-auto max-w-4xl">
       <div data-motion="reveal">
         <PageHeader
           title="Settings"
-          subtitle="Make Sthir feel like home. Region set to India (en-IN · ₹ INR)."
+          subtitle="Profile, daily goals, preferences, sync, and backups."
         />
       </div>
 
-      <div className="grid grid-cols-12 gap-5" data-motion="reveal">
-        {/* Full-surface Theme Gallery */}
-        <Card className="col-span-12">
-          <div className="flex flex-wrap items-end justify-between gap-2">
+      <div className="space-y-5" data-motion="reveal">
+        {/* Profile Card (Avatar, Photo, Name, Email, Daily Intention) */}
+        <Card className="space-y-5 rounded-2xl p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-cream-300/55 pb-5">
+            <div className="flex min-w-0 items-center gap-4">
+              <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-cream-300 bg-cream-200 text-base font-semibold text-brown-700">
+                {user?.imageUrl ? (
+                  <img
+                    src={user.imageUrl}
+                    alt={displayName}
+                    className="h-full w-full object-cover"
+                  />
+                ) : initials ? (
+                  <span>{initials}</span>
+                ) : (
+                  <User size={22} className="text-[var(--ink-muted)]" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <h2 className="truncate font-serif text-lg font-medium text-brown-700">
+                  {displayName}
+                </h2>
+                <p className="truncate text-xs text-[var(--ink-muted)]">
+                  {user?.email ?? 'Local profile · Not signed in'}
+                </p>
+              </div>
+            </div>
+
+            {configured && user ? (
+              <Button variant="soft" size="sm" onClick={openUserProfile} className="rounded-xl">
+                <Camera size={14} /> Edit photo &amp; account
+              </Button>
+            ) : configured ? (
+              <Button size="sm" onClick={leaveGuestMode} className="rounded-xl">
+                <LogIn size={14} /> Sign in
+              </Button>
+            ) : null}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <label className="block text-xs font-medium text-brown-600">
+              Display name
+              <input
+                value={state.settings.name}
+                onChange={(e) => actions.updateSettings({ name: e.target.value })}
+                placeholder="Shown in your greeting"
+                maxLength={40}
+                className="mt-1.5 h-11 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-3.5 text-sm text-brown-700"
+              />
+            </label>
+
+            <label className="block text-xs font-medium text-brown-600">
+              Daily intention
+              <input
+                value={state.settings.dailyIntention}
+                onChange={(e) => actions.updateSettings({ dailyIntention: e.target.value })}
+                maxLength={140}
+                className="mt-1.5 h-11 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-3.5 text-sm text-brown-700"
+              />
+            </label>
+          </div>
+        </Card>
+
+        {/* Daily Goals & Preferences — uniform Finora-style grouped rows */}
+        <Card className="space-y-3 rounded-2xl p-6">
+          <div className="pb-1">
+            <CardTitle>Preferences</CardTitle>
+            <CardSubtitle>Hydration goal, motion, sound, and sign-out privacy.</CardSubtitle>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-cream-300/60 bg-cream-50/55 px-4 py-3">
             <div>
-              <CardTitle>Themes</CardTitle>
-              <CardSubtitle>
-                7 full-surface palettes (Pearl Frost default + light &amp; cozy dark themes).
-              </CardSubtitle>
+              <p className="text-sm font-medium text-brown-700">Daily water target</p>
+              <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                Number of glasses tracked each day on Today.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                aria-label="Decrease daily water target"
+                disabled={state.hydrationTarget <= 4}
+                onClick={() => actions.setHydrationTarget(state.hydrationTarget - 1)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-cream-300 bg-cream-50 text-brown-700 transition-colors hover:bg-cream-200 disabled:opacity-40 cursor-pointer"
+              >
+                <Minus size={14} />
+              </button>
+              <span className="font-metric w-7 text-center text-sm font-semibold text-brown-700">
+                {state.hydrationTarget}
+              </span>
+              <button
+                type="button"
+                aria-label="Increase daily water target"
+                disabled={state.hydrationTarget >= 16}
+                onClick={() => actions.setHydrationTarget(state.hydrationTarget + 1)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-cream-300 bg-cream-50 text-brown-700 transition-colors hover:bg-cream-200 disabled:opacity-40 cursor-pointer"
+              >
+                <Plus size={14} />
+              </button>
             </div>
           </div>
 
-          <div
-            className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
-            role="radiogroup"
-            aria-label="Choose Sthir theme"
-          >
-            {THEMES.map((theme) => {
-              const selected = state.settings.theme === theme.id
-              return (
-                <button
-                  key={theme.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => actions.updateSettings({ theme: theme.id })}
-                  className={`group flex flex-col overflow-hidden rounded-2xl border p-3 text-left transition-all cursor-pointer ${
-                    selected
-                      ? 'border-[var(--accent-main)] ring-2 ring-[var(--accent-main)]/35 bg-cream-100/70'
-                      : 'border-cream-300 bg-cream-50 hover:border-[var(--accent-mid)]'
-                  }`}
-                >
-                  {/* Live miniature preview of canvas, card, text bars, and accent */}
-                  <div
-                    className="relative flex h-20 w-full items-end gap-2 rounded-xl border p-2.5"
-                    style={{
-                      backgroundColor: theme.preview.canvas,
-                      borderColor: theme.preview.border,
-                    }}
-                  >
-                    <div
-                      className="flex h-full w-2/3 flex-col justify-between rounded-lg border p-2"
-                      style={{
-                        backgroundColor: theme.preview.surface,
-                        borderColor: theme.preview.border,
-                      }}
+          <LiquidSwitch
+            checked={state.settings.smoothScroll}
+            onChange={(next) => actions.updateSettings({ smoothScroll: next })}
+            label="Smooth scroll"
+            description="Soft inertial scrolling. Automatically disabled when reduced motion is enabled."
+          />
+
+          <LiquidSwitch
+            checked={state.settings.soundEnabled}
+            onChange={(next) => actions.updateSettings({ soundEnabled: next })}
+            label="Gentle chimes"
+            description="Play a soft chime when focus sessions finish or you level up."
+          />
+
+          <LiquidSwitch
+            checked={state.settings.digestEnabled}
+            disabled={!isNotificationSupported()}
+            onChange={(next) => {
+              if (!next) {
+                actions.updateSettings({ digestEnabled: false })
+                return
+              }
+              void requestDigestPermission().then((granted) => {
+                actions.updateSettings({ digestEnabled: granted })
+                if (!granted) {
+                  actions.notify(
+                    'Notifications blocked',
+                    'Enable browser notifications for Sthir in site settings to receive morning digests.',
+                    'neutral',
+                  )
+                }
+              })
+            }}
+            label="Morning digest alert"
+            description="At most one gentle browser alert per day for expiring items and due reminders."
+          />
+
+          <LiquidSwitch
+            checked={state.settings.clearOnSignOut}
+            onChange={(next) => actions.updateSettings({ clearOnSignOut: next })}
+            label="Clear local cache on sign out"
+            description="Recommended on shared devices. Your cloud snapshot stays safe."
+          />
+        </Card>
+
+        {/* Cloud Sync & Data side by side */}
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <Card className="flex flex-col justify-between gap-4 rounded-2xl p-6">
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <CardTitle>Cloud Sync</CardTitle>
+                  <CardSubtitle>
+                    Private <code className="text-xs">{SANCTUARY_DB_SCHEMA}</code> schema
+                  </CardSubtitle>
+                </div>
+                <span className="icon-well">
+                  <Cloud size={15} />
+                </span>
+              </div>
+
+              {!configured ? (
+                <p className="rounded-xl bg-cream-200/70 p-3.5 text-xs leading-relaxed text-brown-600">
+                  Running <span className="font-medium text-brown-700">local-only</span>. Add Supabase keys to enable cross-device sync.
+                </p>
+              ) : user ? (
+                <div className="space-y-2">
+                  <p className="text-xs leading-relaxed text-brown-600">
+                    Signed in as <span className="font-medium text-brown-700">{user.email}</span>.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span
+                      className={
+                        meta.syncStatus.phase === 'conflict' || meta.syncStatus.phase === 'error'
+                          ? 'status-danger rounded-full px-2.5 py-0.5 font-medium'
+                          : meta.syncStatus.phase === 'pending'
+                            ? 'status-warn rounded-full px-2.5 py-0.5 font-medium'
+                            : 'status-accent rounded-full px-2.5 py-0.5 font-medium'
+                      }
                     >
-                      <span
-                        className="h-2 w-12 rounded-full"
-                        style={{ backgroundColor: theme.preview.ink, opacity: 0.8 }}
-                      />
-                      <span
-                        className="h-1.5 w-full rounded-full"
-                        style={{ backgroundColor: theme.preview.accentSoft }}
-                      >
-                        <span
-                          className="block h-full w-3/4 rounded-full"
-                          style={{ backgroundColor: theme.preview.accent }}
-                        />
-                      </span>
-                    </div>
-                    <div className="flex h-full w-1/3 flex-col justify-between">
-                      <span
-                        className="inline-flex h-5 w-5 items-center justify-center self-end rounded-full"
-                        style={{
-                          backgroundColor: theme.preview.accentSoft,
-                          color: theme.preview.accent,
-                        }}
-                      >
-                        {theme.mode === 'dark' ? <Moon size={11} /> : <Sun size={11} />}
-                      </span>
-                      <span
-                        className="h-6 w-full rounded-lg"
-                        style={{ backgroundColor: theme.preview.accent }}
-                      />
-                    </div>
-                    {selected ? (
-                      <span
-                        className="absolute left-2 top-2 flex h-5 w-5 items-center justify-center rounded-full shadow-soft"
-                        style={{
-                          backgroundColor: theme.preview.accent,
-                          color: theme.mode === 'dark' ? '#161420' : '#fdfbf7',
-                        }}
-                      >
-                        <Check size={12} strokeWidth={3} />
+                      {meta.syncStatus.phase === 'syncing'
+                        ? 'Syncing…'
+                        : meta.syncStatus.phase === 'pending'
+                          ? 'Unsynced changes pending'
+                          : meta.syncStatus.phase === 'conflict'
+                            ? 'Conflict detected'
+                            : meta.syncStatus.phase === 'error'
+                              ? 'Sync failed'
+                              : 'Up to date'}
+                    </span>
+                    {meta.syncStatus.lastSyncedAt ? (
+                      <span className="font-metric text-[var(--ink-muted)]">
+                        Last synced {formatFullDate(meta.syncStatus.lastSyncedAt)}
                       </span>
                     ) : null}
                   </div>
-
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <span className="font-serif text-base text-brown-700">{theme.name}</span>
-                    <span className="rounded-full bg-cream-200/80 px-2 py-0.5 text-[10px] font-medium capitalize text-brown-600">
-                      {theme.mode}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{theme.tagline}</p>
-                  <p className="mt-1 text-[11px] text-[var(--ink-muted)]/85">Inspired by {theme.inspiration}</p>
-                </button>
-              )
-            })}
-          </div>
-        </Card>
-
-        <Card className="col-span-12 space-y-5 lg:col-span-7">
-          <div>
-            <CardTitle>Personal touch</CardTitle>
-            <CardSubtitle>Greeting, typography, sky mood, and sound.</CardSubtitle>
-          </div>
-
-          <label className="block text-xs font-medium text-brown-600">
-            Your name
-            <input
-              value={state.settings.name}
-              onChange={(e) => actions.updateSettings({ name: e.target.value })}
-              placeholder="Optional — shown in your greeting"
-              maxLength={40}
-              className="mt-1 w-full rounded-2xl border border-cream-300 bg-cream-100 px-3.5 py-2.5 text-sm text-brown-700"
-            />
-          </label>
-
-          <label className="block text-xs font-medium text-brown-600">
-            Daily intention quote
-            <input
-              value={state.settings.dailyIntention}
-              onChange={(e) => actions.updateSettings({ dailyIntention: e.target.value })}
-              maxLength={140}
-              className="mt-1 w-full rounded-2xl border border-cream-300 bg-cream-100 px-3.5 py-2.5 text-sm text-brown-700"
-            />
-          </label>
-
-          <div>
-            <p className="text-xs font-medium text-brown-600">UI surface style</p>
-            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {SURFACE_STYLES.map((surf) => (
-                <button
-                  key={surf.id}
-                  type="button"
-                  aria-pressed={state.settings.surfaceStyle === surf.id}
-                  onClick={() => actions.updateSettings({ surfaceStyle: surf.id })}
-                  className={`rounded-2xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
-                    state.settings.surfaceStyle === surf.id
-                      ? 'border-[var(--accent-main)] bg-[var(--accent-soft)] text-[var(--accent-deep)]'
-                      : 'border-cream-300 bg-cream-50/70 text-brown-600'
-                  }`}
-                >
-                  <p className="text-sm font-medium">{surf.label}</p>
-                  <p className="text-[11px] opacity-80">{surf.description}</p>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p className="text-xs font-medium text-brown-600">Typography studio (per area)</p>
-            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {FONT_STYLES.map((font) => {
-                const specimenFont =
-                  font.id === 'atelier'
-                    ? "'Cormorant Garamond', Georgia, serif"
-                    : font.id === 'clean'
-                      ? "'Outfit', 'Plus Jakarta Sans', sans-serif"
-                      : "'Fraunces', Georgia, serif"
-                return (
-                  <button
-                    key={font.id}
-                    type="button"
-                    aria-pressed={state.settings.fontStyle === font.id}
-                    onClick={() => actions.updateSettings({ fontStyle: font.id })}
-                    className={`rounded-2xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
-                      state.settings.fontStyle === font.id
-                        ? 'border-[var(--accent-main)] bg-[var(--accent-soft)] text-[var(--accent-deep)]'
-                        : 'border-cream-300 bg-cream-50/70 text-brown-600'
-                    }`}
-                  >
-                    <p
-                      className="text-xl font-medium leading-tight text-brown-700"
-                      style={{ fontFamily: specimenFont }}
-                    >
-                      Quietly.
+                  {meta.syncStatus.lastError ? (
+                    <p className="text-xs text-rose-700 dark:text-rose-300">
+                      {meta.syncStatus.lastError}
                     </p>
-                    <p className="mt-1 text-xs font-medium">{font.label}</p>
-                    <p className="text-[10.5px] opacity-80">{font.display} · {font.journal}</p>
-                  </button>
-                )
-              })}
-            </div>
-            <p className="mt-2 text-[11px] text-[var(--ink-muted)]">
-              Headings use Display serif, buttons use <span className="font-medium">Plus Jakarta Sans</span>, journal &amp; notes use <span className="font-journal italic">Newsreader</span>, and ₹ / XP / timers use <span className="font-metric font-semibold">Outfit</span>.
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs font-medium text-brown-600">Ambient backdrop (Vanta.js)</p>
-            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {VANTA_EFFECTS.map((ef) => (
-                <button
-                  key={ef.id}
-                  type="button"
-                  aria-pressed={state.settings.vantaEffect === ef.id}
-                  onClick={() => actions.updateSettings({ vantaEffect: ef.id })}
-                  className={`rounded-2xl border px-3 py-2 text-left transition-colors cursor-pointer ${
-                    state.settings.vantaEffect === ef.id
-                      ? 'border-[var(--accent-main)] bg-[var(--accent-soft)] text-[var(--accent-deep)]'
-                      : 'border-cream-300 bg-cream-50/70 text-brown-600'
-                  }`}
-                >
-                  <p className="text-xs font-medium">{ef.label}</p>
-                  <p className="text-[10px] opacity-80">{ef.description}</p>
-                </button>
-              ))}
-            </div>
-            <p className="mt-1.5 text-[11px] text-[var(--ink-muted)]">
-              Automatically falls back to static pearl frost on Solid Paper, reduced motion/transparency, or hidden tabs.
-            </p>
-          </div>
-
-          <label className="flex items-center justify-between gap-4 rounded-2xl bg-cream-100 p-4 cursor-pointer">
-            <div>
-              <p className="text-sm font-medium text-brown-700">Smooth scroll (Lenis)</p>
-              <p className="text-xs text-[var(--ink-muted)]">
-                Soft inertial scrolling synced with GSAP. Automatically disabled when reduced motion is enabled.
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              checked={state.settings.smoothScroll}
-              onChange={(e) => actions.updateSettings({ smoothScroll: e.target.checked })}
-              className="h-5 w-5 accent-[var(--accent-main)]"
-            />
-          </label>
-
-          <label className="flex items-center justify-between gap-4 rounded-2xl bg-cream-100 p-4 cursor-pointer">
-            <div>
-              <p className="text-sm font-medium text-brown-700">Gentle chimes</p>
-              <p className="text-xs text-[var(--ink-muted)]">
-                Play a soft sine chime on completions and level-ups (off by default).
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              checked={state.settings.soundEnabled}
-              onChange={(e) => actions.updateSettings({ soundEnabled: e.target.checked })}
-              className="h-5 w-5 accent-[var(--accent-main)]"
-            />
-          </label>
-        </Card>
-
-        <div className="col-span-12 space-y-5 lg:col-span-5">
-          <Card className="space-y-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <CardTitle>Cloud Database Sync</CardTitle>
-                <CardSubtitle>
-                  Supabase Postgres (isolated <code className="text-xs">{SANCTUARY_DB_SCHEMA}</code> schema)
-                </CardSubtitle>
-              </div>
-              <Cloud size={18} className="shrink-0 text-[var(--accent-main)]" />
-            </div>
-
-            {!configured ? (
-              <p className="rounded-2xl bg-cream-100 p-3.5 text-xs leading-relaxed text-brown-600">
-                Currently running <span className="font-medium text-brown-700">local-only</span>. Add{' '}
-                <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> to{' '}
-                <code>.env.local</code> and apply the SQL migration in{' '}
-                <code>supabase/migrations/</code> to enable private cloud sync.
-              </p>
-            ) : user ? (
-              <div className="space-y-3">
-                <p className="text-xs text-brown-600">
-                  Signed in as <span className="font-medium text-brown-700">{user.email}</span>. Changes auto-sync privately in the background.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="soft" size="sm" disabled={syncBusy} onClick={() => void handlePush()}>
-                    <CloudUpload size={14} /> Sync now
-                  </Button>
-                  <Button variant="subtle" size="sm" disabled={syncBusy} onClick={() => void handlePull()}>
-                    <CloudDownload size={14} /> Pull latest
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => void handleSignOut()}>
-                    <LogOut size={14} /> Sign out
-                  </Button>
+                  ) : null}
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
+              ) : (
                 <p className="text-xs text-brown-600">
-                  You're currently exploring locally without an account. Sign in or create an account to save and sync Sthir across devices.
+                  Sign in to sync your Sthir data across devices.
                 </p>
-                <Button size="sm" onClick={leaveGuestMode} className="w-full">
-                  <LogIn size={14} /> Open sign-in screen
+              )}
+              {syncMessage ? <p className="text-xs text-[var(--accent-deep)]">{syncMessage}</p> : null}
+            </div>
+
+            {configured && user ? (
+              <div className="flex flex-wrap gap-2">
+                {meta.syncStatus.phase === 'conflict' ? (
+                  <>
+                    <Button variant="soft" size="sm" disabled={syncBusy} onClick={() => void handleUseCloud()} className="rounded-xl">
+                      <CloudDownload size={14} /> Use cloud copy
+                    </Button>
+                    <Button variant="danger" size="sm" disabled={syncBusy} onClick={() => void handlePush(true)} className="rounded-xl">
+                      <CloudUpload size={14} /> Keep mine (overwrite)
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant="soft" size="sm" disabled={syncBusy} onClick={() => void handlePush(false)} className="rounded-xl">
+                      <CloudUpload size={14} /> {meta.syncStatus.phase === 'error' ? 'Retry sync' : 'Sync now'}
+                    </Button>
+                    <Button variant="subtle" size="sm" disabled={syncBusy} onClick={() => void handlePull()} className="rounded-xl">
+                      <CloudDownload size={14} /> Pull latest
+                    </Button>
+                  </>
+                )}
+                <Button variant="ghost" size="sm" onClick={() => void handleSignOut()} className="rounded-xl">
+                  <LogOut size={14} /> Sign out
                 </Button>
               </div>
-            )}
-
-            {syncMessage ? <p className="text-xs text-brown-600">{syncMessage}</p> : null}
+            ) : configured ? (
+              <Button size="sm" onClick={leaveGuestMode} className="w-full rounded-xl">
+                <LogIn size={14} /> Open sign-in screen
+              </Button>
+            ) : null}
           </Card>
 
-          <Card className="space-y-4">
+          <Card className="space-y-4 rounded-2xl p-6">
             <div>
-              <CardTitle>Your local data</CardTitle>
-              <CardSubtitle>Export or restore a validated JSON backup anytime.</CardSubtitle>
+              <CardTitle>Your data</CardTitle>
+              <CardSubtitle>Backups, Markdown export, and reset.</CardSubtitle>
             </div>
 
-            <div className="flex flex-col gap-2.5">
-              <Button variant="soft" onClick={handleExport}>
-                <Download size={15} /> Export JSON backup
+            <div className="flex flex-col gap-2">
+              <Button variant="soft" size="sm" onClick={handleExportJson} className="h-10 justify-center rounded-xl">
+                <Download size={14} /> Export JSON backup
+              </Button>
+              <Button variant="subtle" size="sm" onClick={handleExportMarkdown} className="h-10 justify-center rounded-xl">
+                <FileText size={14} /> Export daily summary (.md)
               </Button>
 
               <input
@@ -417,37 +441,23 @@ export function SettingsView() {
                 className="sr-only"
                 aria-label="Import backup JSON file"
               />
-              <Button variant="subtle" onClick={() => fileRef.current?.click()}>
-                <Upload size={15} /> Restore from backup
+              <Button variant="subtle" size="sm" onClick={() => fileRef.current?.click()} className="h-10 justify-center rounded-xl">
+                <Upload size={14} /> Restore from backup
               </Button>
-              {importError ? <p className="text-xs text-brown-700">{importError}</p> : null}
+              {importError ? <p className="text-xs text-rose-700 dark:text-rose-300">{importError}</p> : null}
             </div>
 
-            <label className="flex items-start justify-between gap-3 rounded-2xl bg-cream-100 p-3.5 cursor-pointer">
-              <div>
-                <p className="text-xs font-medium text-brown-700">Clear local cache on sign out</p>
-                <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
-                  Recommended on shared devices. Your synced cloud snapshot stays safe.
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={state.settings.clearOnSignOut}
-                onChange={(e) => actions.updateSettings({ clearOnSignOut: e.target.checked })}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent-main)]"
-              />
-            </label>
-
-            <div className="border-t border-cream-300/60 pt-4">
+            <div className="border-t border-cream-300/60 pt-3">
               {confirmClear ? (
                 <div className="space-y-2">
                   <p className="text-xs text-brown-600">
-                    This permanently clears all local Sthir data on this device.
+                    Permanently clear all local Sthir data on this device?
                   </p>
                   <div className="flex gap-2">
                     <Button
                       variant="danger"
                       size="sm"
+                      className="rounded-xl"
                       onClick={() => {
                         actions.resetToSeed()
                         setConfirmClear(false)
@@ -455,13 +465,13 @@ export function SettingsView() {
                     >
                       Yes, clear all
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => setConfirmClear(false)}>
+                    <Button variant="ghost" size="sm" className="rounded-xl" onClick={() => setConfirmClear(false)}>
                       Cancel
                     </Button>
                   </div>
                 </div>
               ) : (
-                <Button variant="ghost" size="sm" onClick={() => setConfirmClear(true)}>
+                <Button variant="ghost" size="sm" className="rounded-xl" onClick={() => setConfirmClear(true)}>
                   <RotateCcw size={14} /> Clear all local data
                 </Button>
               )}

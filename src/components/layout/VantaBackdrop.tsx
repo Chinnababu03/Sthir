@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   createCancelGuard,
   destroyVantaInstance,
+  isVantaCapableDevice,
   isWebGLSupported,
   prefersReducedMotion,
   prefersReducedTransparency,
@@ -40,6 +41,7 @@ export function VantaBackdrop({
     prefersReducedTransparency(),
   )
   const [webglSupported] = useState(() => isWebGLSupported())
+  const [capableDevice] = useState(() => isVantaCapableDevice())
   const [idleReady, setIdleReady] = useState(false)
 
   useEffect(() => {
@@ -95,6 +97,7 @@ export function VantaBackdrop({
       reducedTransparency,
       hidden,
       webglSupported,
+      capableDevice,
     })
 
   // Create/destroy WebGL instance ONLY when `active` or `effect` changes — never on theme click

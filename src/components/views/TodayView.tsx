@@ -1,22 +1,30 @@
 import gsap from 'gsap'
 import {
+  AlertTriangle,
   Calendar,
   CalendarCheck,
   Check,
   ChevronLeft,
   ChevronRight,
   Droplet,
+  Flame,
+  LayoutTemplate,
   Pencil,
   Plus,
+  Snowflake,
+  Sparkles,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Modal } from '@/components/ui/modal'
 import { ProgressRing } from '@/components/ui/progress-ring'
+import { FocusTimerCard } from '@/components/widgets/FocusTimerCard'
+import { WeeklyReviewModal } from '@/components/widgets/WeeklyReviewModal'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
+import { getExpiringAlerts } from '@/lib/expiry'
 import { prefersReducedMotion } from '@/lib/motion'
 import {
   addDaysToDateKey,
@@ -80,11 +88,38 @@ export function TodayView({ onNavigate }: TodayViewProps) {
   const [focusDraft, setFocusDraft] = useState('')
   const [reflectionDraft, setReflectionDraft] = useState('')
   const [highlightedPillar, setHighlightedPillar] = useState<PillarStatus['id'] | null>(null)
+  const [templateOpen, setTemplateOpen] = useState(false)
+  const [tplName, setTplName] = useState('')
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [isEvening] = useState(() => {
+    const now = new Date()
+    return now.getHours() > 19 || (now.getHours() === 19 && now.getMinutes() >= 30)
+  })
 
-  const week = getWeekRange(selectedDate)
-  const daySummary = calculateDayPillars(state, selectedDate)
+  const week = useMemo(() => getWeekRange(selectedDate), [selectedDate])
+  const daySummary = useMemo(
+    () => calculateDayPillars(state, selectedDate),
+    [state, selectedDate],
+  )
+  const expiringAlerts = useMemo(
+    () => getExpiringAlerts(state, todayKey),
+    [state, todayKey],
+  )
+  const weekDaysMeta = useMemo(
+    () =>
+      week.days.map((dateKey, idx) => ({
+        dateKey,
+        weekdayLabel: SHORT_WEEKDAYS[idx] ?? '',
+        summary: calculateDayPillars(state, dateKey),
+        dayNum: parseIsoDateSafe(dateKey)?.getDate() ?? '',
+        hasSchedule: state.scheduleItems.some((s) => s.date === dateKey),
+        hasEvent: state.calendarEvents.some((ev) => ev.date === dateKey),
+      })),
+    [state, week.days],
+  )
   const dayName = formatWeekdayName(selectedDate)
   const isToday = selectedDate === todayKey
+  const isRestDay = state.restDays.includes(selectedDate)
 
   const daySchedule = state.scheduleItems
     .filter((item) => item.date === selectedDate)
@@ -281,13 +316,36 @@ export function TodayView({ onNavigate }: TodayViewProps) {
         <Card className="p-6 sm:p-8 lg:px-10 lg:py-8">
         <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
           <div className="min-w-0 flex-1">
-            <p className="mb-1.5 flex items-center gap-2 text-xs font-medium text-[var(--ink-muted)]">
+            <p className="mb-1.5 flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--ink-muted)]">
               <span>{dayName}, {formatFullDate(selectedDate)}</span>
               {isToday ? (
                 <span className="status-accent rounded-full px-2 py-0.5 text-[10.5px] font-medium">
                   Today
                 </span>
               ) : null}
+              <button
+                type="button"
+                onClick={() => actions.toggleRestDay(selectedDate)}
+                aria-pressed={isRestDay}
+                title={isRestDay ? 'Rest day active — streaks protected' : 'Mark as a rest day to freeze streaks'}
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-medium transition-colors cursor-pointer',
+                  isRestDay
+                    ? 'bg-sky-500/20 text-sky-700 dark:text-sky-300'
+                    : 'bg-cream-200/75 text-[var(--ink-muted)] hover:text-brown-700',
+                )}
+              >
+                <Snowflake size={11} />
+                <span>{isRestDay ? 'Rest day' : 'Freeze streaks'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setReviewOpen(true)}
+                className="inline-flex items-center gap-1 rounded-full bg-cream-200/75 px-2.5 py-0.5 text-[10.5px] font-medium text-[var(--ink-muted)] transition-colors hover:text-brown-700 cursor-pointer"
+              >
+                <Sparkles size={11} />
+                <span>Weekly review</span>
+              </button>
             </p>
             <h1 className="font-serif text-3xl font-medium tracking-tight text-brown-700 sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
               {headline}
@@ -426,12 +484,8 @@ export function TodayView({ onNavigate }: TodayViewProps) {
           aria-label="Choose day of week"
           className="grid grid-cols-7 gap-2"
         >
-          {week.days.map((dateKey, idx) => {
+          {weekDaysMeta.map(({ dateKey, weekdayLabel, summary, dayNum, hasSchedule, hasEvent }) => {
             const selected = dateKey === selectedDate
-            const summary = calculateDayPillars(state, dateKey)
-            const dayNum = parseIsoDateSafe(dateKey)?.getDate() ?? ''
-            const hasSchedule = state.scheduleItems.some((s) => s.date === dateKey)
-            const hasEvent = state.calendarEvents.some((ev) => ev.date === dateKey)
             return (
               <button
                 key={dateKey}
@@ -453,7 +507,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                     selected ? 'opacity-90' : 'text-[var(--ink-muted)]',
                   )}
                 >
-                  {SHORT_WEEKDAYS[idx]}
+                  {weekdayLabel}
                 </span>
                 <div className="relative flex h-8 w-8 items-center justify-center sm:h-9 sm:w-9">
                   <ProgressRing
@@ -494,7 +548,50 @@ export function TodayView({ onNavigate }: TodayViewProps) {
         </div>
       </div>
 
-      {/* Main 3-Column Bento Grid matching reference screenshots */}
+      {/* Proactive Expiry Alert Banner (only shown when groceries or skincare products are near/past expiry) */}
+      {expiringAlerts.length > 0 ? (
+        <div
+          role="status"
+          className="glass-chrome flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
+        >
+          <div className="flex min-w-0 items-center gap-2.5 text-xs text-brown-700">
+            <AlertTriangle size={15} className="shrink-0 text-amber-600 dark:text-amber-400" />
+            <span className="truncate">
+              <strong className="font-semibold">
+                {expiringAlerts.length} {expiringAlerts.length === 1 ? 'item' : 'items'}
+              </strong>{' '}
+              expired or expiring soon:{' '}
+              {expiringAlerts
+                .slice(0, 2)
+                .map((a) => `${a.name} (${a.label})`)
+                .join(', ')}
+              {expiringAlerts.length > 2 ? ` +${expiringAlerts.length - 2} more` : ''}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {expiringAlerts.some((a) => a.kind === 'grocery') ? (
+              <button
+                type="button"
+                onClick={() => onNavigate('groceries')}
+                className="rounded-full bg-amber-500/20 px-3 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-500/30 dark:text-amber-200 cursor-pointer"
+              >
+                View Groceries
+              </button>
+            ) : null}
+            {expiringAlerts.some((a) => a.kind === 'product') ? (
+              <button
+                type="button"
+                onClick={() => onNavigate('skin-hair')}
+                className="rounded-full bg-amber-500/20 px-3 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-500/30 dark:text-amber-200 cursor-pointer"
+              >
+                View Skin &amp; Hair
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Row 1: Balanced 3-Column Bento Grid (Schedule | Check-ins | Focus + Quick Note) */}
       <div data-motion="stagger" className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
         {/* Column 1: Schedule timeline */}
         <Card className="lg:col-span-5 flex flex-col">
@@ -502,10 +599,19 @@ export function TodayView({ onNavigate }: TodayViewProps) {
             <h2 className="font-serif text-xl font-medium text-brown-700">
               {dayName} schedule
             </h2>
-            <div className="flex items-center gap-2">
-              <span className="font-metric text-xs font-medium text-[var(--ink-muted)]">
+            <div className="flex items-center gap-1.5">
+              <span className="font-metric text-xs font-medium text-[var(--ink-muted)] mr-1">
                 {daySchedule.filter((s) => s.completed).length}/{daySchedule.length}
               </span>
+              <button
+                type="button"
+                aria-label="Schedule templates"
+                title="Schedule templates"
+                onClick={() => setTemplateOpen(true)}
+                className="flex h-7 w-7 items-center justify-center rounded-full border border-cream-300/70 bg-cream-50/60 text-brown-600 hover:text-brown-700 cursor-pointer"
+              >
+                <LayoutTemplate size={13} />
+              </button>
               <button
                 type="button"
                 aria-label="Add scheduled item"
@@ -774,10 +880,71 @@ export function TodayView({ onNavigate }: TodayViewProps) {
           </div>
         </Card>
 
-        {/* Column 3: Coming up, Reminders, Habits */}
+        {/* Column 3: Prominent Focus Timer + Quick Reflection Note */}
         <div className="flex flex-col gap-4 lg:col-span-3 lg:gap-5">
+          <FocusTimerCard />
+
+          {/* Moved up Quick Note / automatic Evening wind-down after 19:30 */}
+          <Card className={cn('flex-1 p-5', isEvening && isToday && 'ring-1 ring-[var(--accent-main)]/40')}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!reflectionDraft.trim()) return
+                actions.addJournalEntry({
+                  title: isEvening && isToday
+                    ? `Evening wind-down · ${formatShortDate(selectedDate)}`
+                    : `Check-in · ${formatShortDate(selectedDate)}`,
+                  content: reflectionDraft.trim(),
+                  mood: activeMood ?? 'okay',
+                  gratitude: [],
+                })
+                setReflectionDraft('')
+              }}
+              className="flex h-full flex-col gap-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-serif text-lg font-medium text-brown-700">
+                  {isEvening && isToday ? 'Evening wind-down' : 'Quick note'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('notebook')}
+                  className="text-[11px] font-medium text-[var(--accent-deep)] hover:underline cursor-pointer"
+                >
+                  Notebook
+                </button>
+              </div>
+              {isEvening && isToday ? (
+                <p className="text-[11px] text-[var(--ink-muted)]">
+                  Today closed at <span className="font-metric font-semibold text-brown-700">{daySummary.percent}%</span>. One calm line before rest.
+                </p>
+              ) : null}
+              <textarea
+                rows={3}
+                value={reflectionDraft}
+                onChange={(e) => setReflectionDraft(e.target.value)}
+                placeholder="One quiet line worth keeping today…"
+                aria-label="Quick journal reflection"
+                maxLength={320}
+                className="font-journal flex-1 resize-none rounded-xl border border-cream-300/75 bg-cream-50/65 px-3 py-2 text-xs leading-relaxed text-brown-700 placeholder:text-[var(--ink-muted)]"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                disabled={!reflectionDraft.trim()}
+                className="w-full rounded-xl"
+              >
+                Save to Journal
+              </Button>
+            </form>
+          </Card>
+        </div>
+      </div>
+
+      {/* Row 2: Equal 3-column rhythm strip (Coming up | Reminders | Habits) */}
+      <div data-motion="stagger" className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-5">
           {/* Coming up */}
-          <Card>
+          <Card className="p-5">
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-lg font-medium text-brown-700">Coming up</h2>
               <button
@@ -796,7 +963,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
               ) : (
                 upcomingEvents.map((ev) => (
                   <div key={ev.id} className="flex items-start gap-2.5">
-                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-sage-400" />
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--accent-main)]" />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-brown-700">{ev.title}</p>
                       <p className="font-metric text-[11px] text-[var(--ink-muted)]">
@@ -811,7 +978,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
           </Card>
 
           {/* Reminders */}
-          <Card>
+          <Card className="p-5">
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-lg font-medium text-brown-700">Reminders</h2>
               <button
@@ -868,7 +1035,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
           </Card>
 
           {/* Habits */}
-          <Card>
+          <Card className="p-5">
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-lg font-medium text-brown-700">Habits</h2>
               <button
@@ -910,6 +1077,15 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                       >
                         {h.label}
                       </span>
+                      {h.streak > 0 ? (
+                        <span
+                          title={`${h.streak}-day streak`}
+                          className="font-metric inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-deep)]"
+                        >
+                          <Flame size={10} />
+                          {h.streak}d
+                        </span>
+                      ) : null}
                       <button
                         type="button"
                         aria-label={`Delete habit ${h.label}`}
@@ -924,55 +1100,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
               )}
             </div>
           </Card>
-        </div>
       </div>
-
-      {/* Calm Evening Wind-Down / Reflection Bridge to Journal */}
-      <Card className="p-5 sm:px-7 sm:py-6" data-motion="reveal">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!reflectionDraft.trim()) return
-            actions.addJournalEntry({
-              title: `Evening check-in · ${formatShortDate(selectedDate)}`,
-              content: reflectionDraft.trim(),
-              mood: activeMood ?? 'okay',
-              gratitude: [],
-            })
-            setReflectionDraft('')
-          }}
-          className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4"
-        >
-          <div className="min-w-0 sm:w-56 sm:shrink-0">
-            <h2 className="font-serif text-lg font-medium text-brown-700">Evening wind-down</h2>
-            <p className="font-journal italic text-xs text-[var(--ink-muted)]">
-              One quiet line worth keeping.
-            </p>
-          </div>
-          <input
-            type="text"
-            value={reflectionDraft}
-            onChange={(e) => setReflectionDraft(e.target.value)}
-            placeholder="What felt steady or grateful today?"
-            aria-label="Evening reflection"
-            maxLength={320}
-            className="font-journal min-w-0 flex-1 rounded-2xl border border-cream-300/80 bg-cream-50/70 px-4 py-2.5 text-sm text-brown-700 placeholder:text-[var(--ink-muted)]"
-          />
-          <div className="flex shrink-0 items-center gap-2">
-            <Button type="submit" size="sm" disabled={!reflectionDraft.trim()}>
-              Save to Journal
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => onNavigate('notebook')}
-            >
-              Open Notebook
-            </Button>
-          </div>
-        </form>
-      </Card>
 
       {/* Inline Add Modals */}
       <Modal
@@ -1082,6 +1210,89 @@ export function TodayView({ onNavigate }: TodayViewProps) {
           </div>
         </form>
       </Modal>
+
+      <Modal
+        open={templateOpen}
+        onClose={() => setTemplateOpen(false)}
+        title="Schedule templates"
+        subtitle={`Reuse your favourite day flow on ${dayName}, ${formatShortDate(selectedDate)}.`}
+      >
+        <div className="space-y-4">
+          {state.scheduleTemplates.length === 0 ? (
+            <p className="rounded-xl bg-cream-200/50 p-3 text-xs text-[var(--ink-muted)]">
+              No saved templates yet. Add a few schedule items for a day, then save it below.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {state.scheduleTemplates.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-cream-300/60 bg-cream-50/60 px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-brown-700">{tpl.name}</p>
+                    <p className="text-[11px] text-[var(--ink-muted)]">{tpl.items.length} blocks</p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="soft"
+                      onClick={() => {
+                        actions.applyScheduleTemplate(tpl.id, selectedDate)
+                        setTemplateOpen(false)
+                      }}
+                    >
+                      Apply
+                    </Button>
+                    <button
+                      type="button"
+                      aria-label={`Delete template ${tpl.name}`}
+                      onClick={() => actions.removeScheduleTemplate(tpl.id)}
+                      className="rounded-lg p-1.5 text-[var(--ink-muted)] hover:bg-pink-100 hover:text-brown-700 cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!tplName.trim() || daySchedule.length === 0) return
+              actions.saveScheduleTemplate(tplName, selectedDate)
+              setTplName('')
+            }}
+            className="space-y-2.5 border-t border-cream-300/55 pt-3"
+          >
+            <p className="text-xs font-medium text-brown-700">
+              Save {dayName}&apos;s schedule ({daySchedule.length} items) as template
+            </p>
+            <div className="flex gap-2">
+              <input
+                value={tplName}
+                onChange={(e) => setTplName(e.target.value)}
+                placeholder="e.g. Weekday flow"
+                maxLength={60}
+                disabled={daySchedule.length === 0}
+                className="h-10 flex-1 rounded-xl border border-cream-300/80 bg-cream-50/75 px-3.5 text-sm text-brown-700 disabled:opacity-50"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                disabled={daySchedule.length === 0 || !tplName.trim()}
+                className="h-10 rounded-xl"
+              >
+                Save
+              </Button>
+            </div>
+          </form>
+        </div>
+      </Modal>
+
+      <WeeklyReviewModal open={reviewOpen} onClose={() => setReviewOpen(false)} />
     </div>
   )
 }

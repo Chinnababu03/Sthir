@@ -32,6 +32,8 @@ describe('motion, Lenis & Vanta guards', () => {
     expect(shouldEnableVanta({ ...base, reducedTransparency: true })).toBe(false)
     expect(shouldEnableVanta({ ...base, hidden: true })).toBe(false)
     expect(shouldEnableVanta({ ...base, webglSupported: false })).toBe(false)
+    expect(shouldEnableVanta({ ...base, capableDevice: false })).toBe(false)
+    expect(shouldEnableVanta({ ...base, capableDevice: true })).toBe(true)
   })
 
   it('ref-counts stacked overlay pauses without resuming early or going negative', () => {

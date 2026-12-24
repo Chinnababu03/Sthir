@@ -55,6 +55,7 @@ import type {
   RoutineStep,
   SanctuaryState,
   ScheduleItem,
+  ScheduleTemplate,
   SkinHairProduct,
   ToastMessage,
   TrackerItem,
@@ -85,6 +86,7 @@ function rolloverIfNewDay(state: SanctuaryState): SanctuaryState {
 
   const prevCompletion = calculateTodayProgress(state)
   const nextConsistency = [...state.consistencyData.slice(1), Number(prevCompletion.toFixed(2))]
+  const wasRestDay = state.restDays.includes(state.lastActiveDate)
 
   return {
     ...state,
@@ -98,7 +100,8 @@ function rolloverIfNewDay(state: SanctuaryState): SanctuaryState {
     habits: state.habits.map((h) => ({
       ...h,
       completed: h.completedDates.includes(today),
-      streak: h.completed ? h.streak : 0,
+      // Calm-first streak protection: rest/sick days preserve streaks instead of resetting to 0
+      streak: h.completed || wasRestDay ? h.streak : 0,
     })),
     workout: { ...state.workout, completedSets: 0, steps: 0 },
     meditation: { ...state.meditation, completedToday: false },
@@ -127,11 +130,19 @@ function appendActivity(
 export type RoutineGroup = 'morningSteps' | 'nightSteps' | 'hairSteps'
 
 export interface SanctuaryActions {
-  // Schedule (per date)
+  // Schedule (per date) & reusable templates
   addScheduleItem: (input: { date: string; time: string; title: string; subtitle?: string }) => void
   toggleScheduleItem: (id: string) => void
   updateScheduleItem: (id: string, patch: { time?: string; title?: string; subtitle?: string }) => void
   removeScheduleItem: (id: string) => void
+  saveScheduleTemplate: (name: string, dateKey: string) => void
+  applyScheduleTemplate: (templateId: string, dateKey: string) => void
+  removeScheduleTemplate: (templateId: string) => void
+
+  // Rest-day streak freeze, focus history & weekly review priorities
+  toggleRestDay: (dateKey: string) => void
+  setWeeklyPriorities: (weekStartKey: string, items: string[]) => void
+  recordFocusSession: (dateKey: string, minutes: number) => void
 
   // Trackers (per date)
   addTracker: (input: { label: string; note?: string }) => void
@@ -157,12 +168,21 @@ export interface SanctuaryActions {
 
   // Hydration, Mood, Energy (per date)
   setHydration: (glasses: number, dateKey?: string) => void
+  setHydrationTarget: (target: number) => void
   setMood: (mood: MoodOption, dateKey?: string) => void
   setEnergy: (value: EnergyLevel, dateKey?: string) => void
 
-  // Groceries
-  addGrocery: (input: { label: string; quantity?: string; category: GroceryCategory }) => void
+  // Groceries & Pantry
+  addGrocery: (input: {
+    label: string
+    quantity?: string
+    category: GroceryCategory
+    expiryDate?: string
+    inPantry?: boolean
+  }) => void
   toggleGrocery: (id: string) => void
+  moveGroceryToPantry: (id: string) => void
+  restockGroceryFromPantry: (id: string) => void
   removeGrocery: (id: string) => void
   clearCheckedGroceries: () => void
 
@@ -171,7 +191,14 @@ export interface SanctuaryActions {
   addRoutineStep: (group: RoutineGroup, input: { title: string; note?: string }) => void
   toggleRoutineStepForDate: (group: RoutineGroup, id: string, dateKey: string) => void
   removeRoutineStep: (group: RoutineGroup, id: string) => void
-  addSkinHairProduct: (input: { name: string; category: string; note?: string }) => void
+  addSkinHairProduct: (input: {
+    name: string
+    category: string
+    note?: string
+    expiryDate?: string
+    openedDate?: string
+    paoMonths?: number
+  }) => void
   removeSkinHairProduct: (id: string) => void
 
   // Money (₹ INR)
@@ -217,16 +244,27 @@ export interface SanctuaryActions {
   addVisionItem: (input: { label: string; note?: string; colorFrom: string; colorTo: string; imageUrl?: string }) => void
   removeVisionItem: (id: string) => void
 
-  // Settings & backup
+  // Settings, sync & backup
   updateSettings: (patch: Partial<UserSettings>) => void
   exportBackupJson: () => string
   importBackupJson: (jsonText: string) => { ok: boolean; error?: string }
-  applyCloudState: (nextState: SanctuaryState) => void
+  applyCloudState: (nextState: SanctuaryState, updatedAt?: string) => void
+  syncNow: (force?: boolean) => Promise<{ ok: boolean; error?: string; conflict?: boolean }>
+  resolveConflictUseCloud: () => Promise<{ ok: boolean; error?: string }>
   clearLocalCache: () => void
   resetToSeed: () => void
   dismissToast: (id: string) => void
   dismissLevelUp: () => void
   notify: (title: string, description?: string, tone?: ToastMessage['tone']) => void
+}
+
+export type SyncPhase = 'idle' | 'pending' | 'syncing' | 'synced' | 'error' | 'conflict'
+
+export interface SyncStatus {
+  phase: SyncPhase
+  lastSyncedAt?: string
+  lastError?: string
+  pendingChanges: boolean
 }
 
 export interface SanctuaryMeta {
@@ -238,6 +276,7 @@ export interface SanctuaryMeta {
   timeContext: { greeting: string; palette: 'sunrise' | 'midday' | 'dusk' }
   toasts: ToastMessage[]
   levelUpEvent: LevelUpEvent | null
+  syncStatus: SyncStatus
 }
 
 interface SanctuaryContextValue {
@@ -262,12 +301,31 @@ export function SanctuaryProvider({
   })
   const [toasts, setToasts] = useState<ToastMessage[]>([])
   const [levelUpEvent, setLevelUpEvent] = useState<LevelUpEvent | null>(null)
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>({
+    phase: 'idle',
+    pendingChanges: false,
+  })
   const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
   const stateRef = useRef<SanctuaryState>(state)
   const hydratedFromCloudRef = useRef(false)
   const hasLocalEditsRef = useRef(false)
   const readOnlySchemaRef = useRef(false)
   const quotaWarnedRef = useRef(false)
+  const serverUpdatedAtRef = useRef<string | null>(null)
+  const dirtyRef = useRef(false)
+
+  const setDirtyFlag = useCallback(
+    (dirty: boolean) => {
+      dirtyRef.current = dirty
+      if (!userId) return
+      try {
+        window.localStorage.setItem(`sanctuary:dirty:${userId}`, dirty ? '1' : '0')
+      } catch {
+        // Ignore storage restrictions
+      }
+    },
+    [userId],
+  )
 
   useEffect(() => {
     stateRef.current = state
@@ -338,28 +396,104 @@ export function SanctuaryProvider({
       if (!active) return
       if (res.newerSchema) {
         readOnlySchemaRef.current = true
+        setSyncStatus({
+          phase: 'error',
+          lastError: res.error ?? 'A newer version saved your cloud data.',
+          pendingChanges: dirtyRef.current,
+        })
         notify('Update available', res.error ?? 'Refresh to sync with the latest version.', 'peach')
         return
       }
-      if (!res.ok) return
+      if (!res.ok) {
+        setSyncStatus({
+          phase: 'error',
+          lastError: res.error ?? 'Could not reach cloud.',
+          pendingChanges: dirtyRef.current,
+        })
+        return
+      }
       hydratedFromCloudRef.current = true
-      if (res.data && !hasLocalEditsRef.current) {
-        setState(rolloverIfNewDay(res.data.state))
+      if (res.data) {
+        serverUpdatedAtRef.current = res.data.updatedAt
+        if (!hasLocalEditsRef.current && !dirtyRef.current) {
+          setState(rolloverIfNewDay(res.data.state))
+          setDirtyFlag(false)
+          setSyncStatus({
+            phase: 'synced',
+            lastSyncedAt: res.data.updatedAt,
+            pendingChanges: false,
+          })
+        } else {
+          setSyncStatus({
+            phase: 'conflict',
+            lastSyncedAt: res.data.updatedAt,
+            lastError: 'Local unsynced changes differ from the cloud snapshot.',
+            pendingChanges: true,
+          })
+        }
+      } else {
+        serverUpdatedAtRef.current = null
+        setSyncStatus({
+          phase: dirtyRef.current ? 'pending' : 'synced',
+          pendingChanges: dirtyRef.current,
+        })
       }
     })
     return () => {
       active = false
     }
-  }, [notify, userId])
+  }, [notify, setDirtyFlag, userId])
+
+  const performPush = useCallback(
+    async (force = false): Promise<{ ok: boolean; error?: string; conflict?: boolean }> => {
+      if (!userId) return { ok: false, error: 'Sign in first to sync.' }
+      if (readOnlySchemaRef.current) {
+        return { ok: false, error: 'Refresh Sthir before syncing to a newer schema.' }
+      }
+      setSyncStatus((prev) => ({ ...prev, phase: 'syncing', lastError: undefined }))
+      const res = await pushSnapshotToCloud(stateRef.current, userId, {
+        expectedUpdatedAt: serverUpdatedAtRef.current,
+        force,
+      })
+      if (res.ok) {
+        serverUpdatedAtRef.current = res.data ?? new Date().toISOString()
+        setDirtyFlag(false)
+        setSyncStatus({
+          phase: 'synced',
+          lastSyncedAt: serverUpdatedAtRef.current,
+          pendingChanges: false,
+        })
+        return { ok: true }
+      }
+      if (res.conflict) {
+        setSyncStatus((prev) => ({
+          ...prev,
+          phase: 'conflict',
+          lastError: res.error,
+          pendingChanges: true,
+        }))
+        return { ok: false, conflict: true, error: res.error }
+      }
+      setSyncStatus((prev) => ({
+        ...prev,
+        phase: 'error',
+        lastError: res.error,
+        pendingChanges: true,
+      }))
+      return { ok: false, error: res.error }
+    },
+    [setDirtyFlag, userId],
+  )
 
   // Debounced background cloud push after local edits when signed in
   useEffect(() => {
     if (!userId || !hydratedFromCloudRef.current || readOnlySchemaRef.current) return
+    if (!dirtyRef.current) return
     const timer = setTimeout(() => {
-      void pushSnapshotToCloud(stateRef.current, userId)
+      void performPush(false)
     }, 3000)
     return () => clearTimeout(timer)
-  }, [state, userId])
+  }, [state, userId, performPush])
 
   // Sync theme, font style, surface finish, sky mode, and browser theme-color
   useEffect(() => {
@@ -405,7 +539,15 @@ export function SanctuaryProvider({
 
   const markEdit = useCallback(() => {
     hasLocalEditsRef.current = true
-  }, [])
+    setDirtyFlag(true)
+    if (userId) {
+      setSyncStatus((prev) => ({
+        ...prev,
+        phase: prev.phase === 'conflict' ? 'conflict' : 'pending',
+        pendingChanges: true,
+      }))
+    }
+  }, [setDirtyFlag, userId])
 
   const applyXp = useCallback(
     (
@@ -604,6 +746,125 @@ export function SanctuaryProvider({
         })
       },
 
+      saveScheduleTemplate(name, dateKey) {
+        const cleanName = name.trim().slice(0, 60)
+        if (!cleanName) return
+        markEdit()
+        setState((prev) => {
+          const dayItems = prev.scheduleItems
+            .filter((s) => s.date === dateKey)
+            .sort((a, b) => a.time.localeCompare(b.time))
+            .slice(0, 40)
+            .map((s) => ({ time: s.time, title: s.title, subtitle: s.subtitle }))
+          if (dayItems.length === 0) return prev
+          const tpl: ScheduleTemplate = {
+            id: createId('tpl'),
+            name: cleanName,
+            items: dayItems,
+          }
+          queueMicrotask(() => notify('Template saved', `"${cleanName}" is ready to reuse.`, 'sage'))
+          return {
+            ...prev,
+            scheduleTemplates: [...prev.scheduleTemplates, tpl].slice(-30),
+          }
+        })
+      },
+
+      applyScheduleTemplate(templateId, dateKey) {
+        markEdit()
+        setState((prev) => {
+          const tpl = prev.scheduleTemplates.find((t) => t.id === templateId)
+          if (!tpl) return prev
+          const existingKeys = new Set(
+            prev.scheduleItems
+              .filter((s) => s.date === dateKey)
+              .map((s) => `${s.time}|${s.title.toLowerCase()}`),
+          )
+          const added: ScheduleItem[] = []
+          for (const it of tpl.items) {
+            const key = `${it.time}|${it.title.toLowerCase()}`
+            if (existingKeys.has(key)) continue
+            added.push({
+              id: createId('sch'),
+              date: dateKey,
+              time: it.time,
+              title: it.title,
+              subtitle: it.subtitle,
+              completed: false,
+            })
+          }
+          if (added.length === 0) return prev
+          queueMicrotask(() =>
+            notify('Template applied', `Added ${added.length} items from "${tpl.name}".`, 'sage'),
+          )
+          return {
+            ...prev,
+            scheduleItems: [...prev.scheduleItems, ...added].slice(-500),
+          }
+        })
+      },
+
+      removeScheduleTemplate(templateId) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          scheduleTemplates: prev.scheduleTemplates.filter((t) => t.id !== templateId),
+        }))
+      },
+
+      toggleRestDay(dateKey) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return
+        markEdit()
+        setState((prev) => {
+          const active = prev.restDays.includes(dateKey)
+          const nextRestDays = active
+            ? prev.restDays.filter((d) => d !== dateKey)
+            : [...prev.restDays, dateKey].sort().slice(-365)
+          queueMicrotask(() =>
+            notify(
+              active ? 'Rest day removed' : 'Rest day active',
+              active ? 'Back to your normal rhythm.' : 'Your habit streaks are gently protected today.',
+              'lavender',
+            ),
+          )
+          return { ...prev, restDays: nextRestDays }
+        })
+      },
+
+      setWeeklyPriorities(weekStartKey, items) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStartKey)) return
+        markEdit()
+        const clean = items.slice(0, 3).map((s) => s.trim().slice(0, 100))
+        setState((prev) => ({
+          ...prev,
+          weeklyPriorities: {
+            ...prev.weeklyPriorities,
+            [weekStartKey]: clean,
+          },
+        }))
+      },
+
+      recordFocusSession(dateKey, minutes) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !Number.isFinite(minutes) || minutes <= 0) {
+          return
+        }
+        markEdit()
+        const safeMin = Math.min(240, Math.round(minutes))
+        setState((prev) => {
+          const cur = prev.focusHistory[dateKey] ?? { sessions: 0, minutes: 0 }
+          return {
+            ...prev,
+            focusHistory: {
+              ...prev.focusHistory,
+              [dateKey]: {
+                sessions: Math.min(200, cur.sessions + 1),
+                minutes: Math.min(1440, cur.minutes + safeMin),
+              },
+            },
+          }
+        })
+      },
+
       addHabit({ label, icon, category, xpReward = 15 }) {
         const clean = label.trim().slice(0, 60)
         if (!clean) return
@@ -737,6 +998,16 @@ export function SanctuaryProvider({
         })
       },
 
+      setHydrationTarget(target) {
+        markEdit()
+        const safe = Math.min(16, Math.max(4, Math.round(target)))
+        setState((prev) => ({
+          ...prev,
+          hydrationTarget: safe,
+          hydration: Math.min(prev.hydration, safe),
+        }))
+      },
+
       setMood(mood, dateKey) {
         markEdit()
         setState((prev) => {
@@ -773,21 +1044,47 @@ export function SanctuaryProvider({
       },
 
       // Groceries
-      addGrocery({ label, quantity, category }) {
+      addGrocery({ label, quantity, category, expiryDate, inPantry }) {
         const clean = label.trim().slice(0, 80)
         if (!clean) return
         markEdit()
+        const safeExpiry =
+          expiryDate && /^\d{4}-\d{2}-\d{2}$/.test(expiryDate) ? expiryDate : undefined
         const item: GroceryItem = {
           id: createId('groc'),
           label: clean,
           quantity: quantity?.trim().slice(0, 40) || undefined,
           category,
-          checked: false,
+          checked: Boolean(inPantry),
+          inPantry: Boolean(inPantry),
+          expiryDate: safeExpiry,
         }
         setState((prev) => ({
           ...prev,
           groceries: [...prev.groceries, item].slice(0, 200),
         }))
+      },
+
+      moveGroceryToPantry(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          groceries: prev.groceries.map((g) =>
+            g.id === id ? { ...g, checked: false, inPantry: true } : g,
+          ),
+        }))
+        notify('Moved to Pantry', 'Freshness tracking stays active.', 'sage')
+      },
+
+      restockGroceryFromPantry(id) {
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          groceries: prev.groceries.map((g) =>
+            g.id === id ? { ...g, checked: false, inPantry: false } : g,
+          ),
+        }))
+        notify('Added to Shopping list', 'Ready for your next kitchen run.', 'neutral')
       },
 
       toggleGrocery(id) {
@@ -880,15 +1177,26 @@ export function SanctuaryProvider({
         }))
       },
 
-      addSkinHairProduct({ name, category, note }) {
+      addSkinHairProduct({ name, category, note, expiryDate, openedDate, paoMonths }) {
         const clean = name.trim().slice(0, 80)
         if (!clean) return
         markEdit()
+        const safeExpiry =
+          expiryDate && /^\d{4}-\d{2}-\d{2}$/.test(expiryDate) ? expiryDate : undefined
+        const safeOpened =
+          openedDate && /^\d{4}-\d{2}-\d{2}$/.test(openedDate) ? openedDate : undefined
+        const safePao =
+          typeof paoMonths === 'number' && Number.isFinite(paoMonths) && paoMonths > 0
+            ? Math.min(60, Math.round(paoMonths))
+            : undefined
         const prod: SkinHairProduct = {
           id: createId('prod'),
           name: clean,
           category: category.trim().slice(0, 40) || 'Skincare',
           note: note?.trim().slice(0, 200) || undefined,
+          expiryDate: safeExpiry,
+          openedDate: safeOpened,
+          paoMonths: safePao,
         }
         setState((prev) => ({
           ...prev,
@@ -1398,14 +1706,64 @@ export function SanctuaryProvider({
         }
       },
 
-      applyCloudState(nextState) {
+      applyCloudState(nextState, updatedAt) {
         const validated = validateSanctuaryState(nextState, createEmptyState())
         if (!validated) return
+        if (updatedAt) serverUpdatedAtRef.current = updatedAt
+        hasLocalEditsRef.current = false
+        setDirtyFlag(false)
         setState(rolloverIfNewDay(validated))
+        setSyncStatus({
+          phase: 'synced',
+          lastSyncedAt: updatedAt ?? new Date().toISOString(),
+          pendingChanges: false,
+        })
+      },
+
+      syncNow(force = false) {
+        return performPush(force)
+      },
+
+      async resolveConflictUseCloud() {
+        if (!userId) return { ok: false, error: 'Sign in first.' }
+        const res = await pullSnapshotFromCloud(userId)
+        if (!res.ok) return { ok: false, error: res.error }
+        if (!res.data) {
+          serverUpdatedAtRef.current = null
+          setSyncStatus({ phase: 'pending', pendingChanges: true })
+          return { ok: true }
+        }
+        serverUpdatedAtRef.current = res.data.updatedAt
+        hasLocalEditsRef.current = false
+        setDirtyFlag(false)
+        setState(rolloverIfNewDay(res.data.state))
+        setSyncStatus({
+          phase: 'synced',
+          lastSyncedAt: res.data.updatedAt,
+          pendingChanges: false,
+        })
+        notify('Cloud copy loaded', 'Updated this device from your latest cloud snapshot.', 'lavender')
+        return { ok: true }
       },
 
       clearLocalCache() {
+        // Safety gate: never wipe unsynced edits on sign-out.
+        if (dirtyRef.current) {
+          notify(
+            'Unsynced changes kept',
+            'Your local edits have not reached the cloud yet, so they stay saved on this device.',
+            'peach',
+          )
+          return
+        }
         storage.remove()
+        if (userId) {
+          try {
+            window.localStorage.removeItem(`sanctuary:dirty:${userId}`)
+          } catch {
+            // Ignore storage removal errors
+          }
+        }
       },
 
       resetToSeed() {
@@ -1419,7 +1777,7 @@ export function SanctuaryProvider({
       dismissLevelUp,
       notify,
     }),
-    [applyXp, dismissLevelUp, dismissToast, markEdit, notify, storage],
+    [applyXp, dismissLevelUp, dismissToast, markEdit, notify, performPush, setDirtyFlag, storage, userId],
   )
 
   const meta = useMemo<SanctuaryMeta>(
@@ -1437,8 +1795,9 @@ export function SanctuaryProvider({
       ),
       toasts,
       levelUpEvent,
+      syncStatus,
     }),
-    [levelUpEvent, state, toasts],
+    [levelUpEvent, state, syncStatus, toasts],
   )
 
   const value = useMemo<SanctuaryContextValue>(

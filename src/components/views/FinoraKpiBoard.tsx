@@ -397,7 +397,7 @@ export function FinoraKpiBoard({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-lg font-medium text-brown-700">Net worth</h2>
-              <Landmark size={16} className="text-[var(--accent-main)]" />
+              <span className="icon-well"><Landmark size={15} /></span>
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="font-metric text-3xl font-semibold text-brown-700">
@@ -464,7 +464,7 @@ export function FinoraKpiBoard({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-lg font-medium text-brown-700">Investments</h2>
-              <TrendingUp size={16} className="text-[var(--accent-main)]" />
+              <span className="icon-well"><TrendingUp size={15} /></span>
             </div>
             <p className="font-metric text-3xl font-semibold text-brown-700">
               {formatINR(investments.currentValue)}
@@ -502,7 +502,7 @@ export function FinoraKpiBoard({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-lg font-medium text-brown-700">Monthly bills</h2>
-              <Wallet size={16} className="text-[var(--accent-main)]" />
+              <span className="icon-well"><Wallet size={15} /></span>
             </div>
             <div className="flex items-baseline justify-between gap-2">
               <p className="font-metric text-3xl font-semibold text-brown-700">
@@ -558,7 +558,7 @@ export function FinoraKpiBoard({
           <div className="space-y-1">
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-lg font-medium text-brown-700">Card utilization</h2>
-              <CreditCard size={16} className="text-[var(--accent-main)]" />
+              <span className="icon-well"><CreditCard size={15} /></span>
             </div>
             <div className="relative mx-auto flex w-full max-w-[162px] flex-col items-center pt-1">
               <svg
@@ -628,7 +628,7 @@ export function FinoraKpiBoard({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-lg font-medium text-brown-700">Debt &amp; loans</h2>
-              <Wallet size={16} className="text-[var(--ink-muted)]" />
+              <span className="icon-well"><Wallet size={15} /></span>
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="font-metric text-3xl font-semibold text-brown-700">
@@ -663,7 +663,7 @@ export function FinoraKpiBoard({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-lg font-medium text-brown-700">Savings &amp; cover</h2>
-              <ShieldCheck size={16} className="text-[var(--accent-main)]" />
+              <span className="icon-well"><ShieldCheck size={15} /></span>
             </div>
             <p className="font-metric text-3xl font-semibold text-brown-700">
               {formatINR(policies.epfPpfBalance)}
@@ -693,7 +693,7 @@ export function FinoraKpiBoard({
         <Card className="space-y-4 p-5 lg:col-span-5">
           <div className="flex items-center justify-between">
             <h2 className="font-serif text-lg font-medium text-brown-700">Goals &amp; sinking funds</h2>
-            <Target size={16} className="text-[var(--accent-main)]" />
+            <span className="icon-well"><Target size={15} /></span>
           </div>
           <div>
             <div className="flex justify-between text-xs">

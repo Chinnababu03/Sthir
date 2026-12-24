@@ -6,6 +6,7 @@ import type {
   EnergyLevel,
   EnergyRecord,
   FinanceEntry,
+  FocusDayLog,
   FontStyle,
   GoalEntry,
   GroceryCategory,
@@ -23,6 +24,7 @@ import type {
   RoutineStep,
   SanctuaryState,
   ScheduleItem,
+  ScheduleTemplate,
   SkincareRoutine,
   SkinHairProduct,
   SkyMode,
@@ -387,6 +389,11 @@ export function validateSanctuaryState(
             ? (g.category as GroceryCategory)
             : 'Pantry & Staples',
           checked: Boolean(g.checked),
+          expiryDate:
+            typeof g.expiryDate === 'string' && ISO_DATE_RE.test(g.expiryDate)
+              ? g.expiryDate
+              : undefined,
+          inPantry: typeof g.inPantry === 'boolean' ? g.inPantry : undefined,
         }))
     : fallback.groceries
 
@@ -410,6 +417,18 @@ export function validateSanctuaryState(
             name: safeString(p.name, 'Product', 80),
             category: safeString(p.category, 'Skincare', 40),
             note: safeOptionalString(p.note, 200),
+            expiryDate:
+              typeof p.expiryDate === 'string' && ISO_DATE_RE.test(p.expiryDate)
+                ? p.expiryDate
+                : undefined,
+            openedDate:
+              typeof p.openedDate === 'string' && ISO_DATE_RE.test(p.openedDate)
+                ? p.openedDate
+                : undefined,
+            paoMonths:
+              typeof p.paoMonths === 'number' && Number.isFinite(p.paoMonths)
+                ? safeInt(p.paoMonths, 6, 1, 60)
+                : undefined,
           }))
       : fallback.skinHair.products
 
@@ -459,6 +478,18 @@ export function validateSanctuaryState(
     : fallback.rules
 
   const dayFocus = safeDateRecordString(raw.dayFocus, 365, 140)
+  const focusHistory: Record<string, FocusDayLog> = {}
+  if (isRecord(raw.focusHistory)) {
+    const entries = Object.entries(raw.focusHistory).slice(-365)
+    for (const [k, v] of entries) {
+      if (FORBIDDEN_KEYS.has(k) || !ISO_DATE_RE.test(k) || !isRecord(v)) continue
+      const sessions = safeInt(v.sessions, 0, 0, 200)
+      const minutes = safeInt(v.minutes, 0, 0, 1440)
+      if (sessions > 0 || minutes > 0) {
+        focusHistory[k] = { sessions, minutes }
+      }
+    }
+  }
   const hydrationHistory = safeDateRecordNumber(raw.hydrationHistory, 365, 20)
 
   const bookshelf: BookEntry[] = Array.isArray(raw.bookshelf)
@@ -675,6 +706,10 @@ export function validateSanctuaryState(
             ? rawSettings.sidebarCollapsed
             : fallback.settings.sidebarCollapsed,
         soundEnabled: Boolean(rawSettings.soundEnabled),
+        digestEnabled:
+          typeof rawSettings.digestEnabled === 'boolean'
+            ? rawSettings.digestEnabled
+            : fallback.settings.digestEnabled,
         clearOnSignOut:
           typeof rawSettings.clearOnSignOut === 'boolean'
             ? rawSettings.clearOnSignOut
@@ -706,6 +741,41 @@ export function validateSanctuaryState(
     hydrationHistory[lastActiveDate] = hydration
   }
 
+  const scheduleTemplates: ScheduleTemplate[] = Array.isArray(raw.scheduleTemplates)
+    ? raw.scheduleTemplates
+        .slice(0, 30)
+        .filter(isRecord)
+        .map((tpl, i) => ({
+          id: safeString(tpl.id, `tpl-${i}`, 64),
+          name: safeString(tpl.name, 'Template', 60),
+          items: Array.isArray(tpl.items)
+            ? tpl.items
+                .slice(0, 40)
+                .filter(isRecord)
+                .map((it) => ({
+                  time:
+                    typeof it.time === 'string' && TIME_24H_RE.test(it.time) ? it.time : '09:00',
+                  title: safeString(it.title, 'Scheduled item', 120),
+                  subtitle: safeOptionalString(it.subtitle, 200),
+                }))
+            : [],
+        }))
+    : fallback.scheduleTemplates
+
+  const restDays = safeDateList(raw.restDays, 365)
+
+  const weeklyPriorities: Record<string, string[]> = {}
+  if (isRecord(raw.weeklyPriorities)) {
+    const entries = Object.entries(raw.weeklyPriorities).slice(-52)
+    for (const [k, v] of entries) {
+      if (FORBIDDEN_KEYS.has(k) || !ISO_DATE_RE.test(k) || !Array.isArray(v)) continue
+      weeklyPriorities[k] = v
+        .slice(0, 3)
+        .filter((s): s is string => typeof s === 'string')
+        .map((s) => s.trim().slice(0, 100))
+    }
+  }
+
   return {
     schemaVersion: SCHEMA_VERSION,
     lastActiveDate,
@@ -717,6 +787,9 @@ export function validateSanctuaryState(
     workoutGoalClaimed: Boolean(raw.workoutGoalClaimed),
     habits,
     scheduleItems,
+    scheduleTemplates,
+    restDays,
+    weeklyPriorities,
     trackers,
     reminders,
     calendarEvents,
@@ -725,6 +798,7 @@ export function validateSanctuaryState(
     money,
     rules,
     dayFocus,
+    focusHistory,
     hydration,
     hydrationTarget: safeInt(raw.hydrationTarget, fallback.hydrationTarget, 1, 20),
     hydrationHistory,

@@ -22,6 +22,12 @@ export default defineConfig({
           ) {
             return 'react-vendor'
           }
+          if (
+            normalized.includes('/node_modules/gsap/') ||
+            normalized.includes('/node_modules/lenis/')
+          ) {
+            return 'motion-vendor'
+          }
         },
       },
     },

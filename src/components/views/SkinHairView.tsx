@@ -1,10 +1,12 @@
-import { Check, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useRef, useState, type FormEvent } from 'react'
+import { AlertTriangle, Check, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Modal } from '@/components/ui/modal'
+import { SegmentedPill } from '@/components/ui/segmented-pill'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
-import { getMondayWeekdayIndex, getWeekRange } from '@/lib/format'
+import { getExpiryStatus, PRODUCT_EXPIRY_WARN_DAYS, resolveProductExpiry } from '@/lib/expiry'
+import { formatFullDate, getMondayWeekdayIndex, getWeekRange } from '@/lib/format'
 import { getLocalDateKey } from '@/lib/gamification'
 import { cn } from '@/lib/utils'
 import { useSanctuary, type RoutineGroup } from '@/store/SanctuaryContext'
@@ -38,9 +40,31 @@ export function SkinHairView() {
   const [prodName, setProdName] = useState('')
   const [prodCat, setProdCat] = useState('Skincare')
   const [prodNote, setProdNote] = useState('')
+  const [prodExpiry, setProdExpiry] = useState('')
+  const [prodOpened, setProdOpened] = useState('')
+  const [prodPao, setProdPao] = useState('')
 
-  const week = getWeekRange(getLocalDateKey(today))
-  const selectedDateKey = week.days[selectedWeekday] ?? getLocalDateKey(today)
+  const todayKey = getLocalDateKey(today)
+  const week = getWeekRange(todayKey)
+  const selectedDateKey = week.days[selectedWeekday] ?? todayKey
+
+  const expiringProducts = useMemo(
+    () =>
+      state.skinHair.products
+        .map((p) => {
+          const resolved = resolveProductExpiry(p)
+          if (!resolved) return null
+          const status = getExpiryStatus(
+            resolved.date,
+            todayKey,
+            PRODUCT_EXPIRY_WARN_DAYS,
+            resolved.source,
+          )
+          return status && status.tone !== 'safe' ? { product: p, status } : null
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null),
+    [state.skinHair.products, todayKey],
+  )
 
   function handleSaveDayLabel(e: FormEvent) {
     e.preventDefault()
@@ -60,46 +84,34 @@ export function SkinHairView() {
   function handleAddProduct(e: FormEvent) {
     e.preventDefault()
     if (!prodName.trim()) return
-    actions.addSkinHairProduct({ name: prodName, category: prodCat, note: prodNote })
+    actions.addSkinHairProduct({
+      name: prodName,
+      category: prodCat,
+      note: prodNote,
+      expiryDate: prodExpiry || undefined,
+      openedDate: prodOpened || undefined,
+      paoMonths: prodPao ? Number(prodPao) : undefined,
+    })
     setProdName('')
     setProdNote('')
+    setProdExpiry('')
+    setProdOpened('')
+    setProdPao('')
   }
 
   return (
     <div ref={rootRef} className="space-y-4 sm:space-y-5">
       {/* Sub-toggle: Routine | Products (N) */}
       <div className="flex justify-center" data-motion="reveal">
-        <div
-          role="tablist"
-          aria-label="Skin and hair view"
-          className="glass-chrome inline-flex gap-1 rounded-full p-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'routine'}
-            onClick={() => setSubTab('routine')}
-            className={cn(
-              'rounded-full px-4 py-1.5 text-xs font-medium cursor-pointer transition-colors',
-              subTab === 'routine' ? 'pill-active shadow-soft' : 'text-brown-600',
-            )}
-          >
-            Routine
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'products'}
-            onClick={() => setSubTab('products')}
-            className={cn(
-              'rounded-full px-4 py-1.5 text-xs font-medium cursor-pointer transition-colors',
-              subTab === 'products' ? 'pill-active shadow-soft' : 'text-brown-600',
-            )}
-          >
-            Products{' '}
-            <span className="font-metric opacity-80">{state.skinHair.products.length}</span>
-          </button>
-        </div>
+        <SegmentedPill
+          ariaLabel="Skin and hair view"
+          value={subTab}
+          onChange={setSubTab}
+          options={[
+            { id: 'routine', label: 'Routine' },
+            { id: 'products', label: `Products (${state.skinHair.products.length})` },
+          ]}
+        />
       </div>
 
       {subTab === 'routine' ? (
@@ -269,76 +281,166 @@ export function SkinHairView() {
         </>
       ) : (
         /* Products inventory shelf */
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-          <Card className="lg:col-span-8">
-            <h2 className="font-serif text-lg font-medium text-brown-700">Your product shelf</h2>
-            {state.skinHair.products.length === 0 ? (
-              <p className="py-10 text-center text-sm text-[var(--ink-muted)]">
-                No products logged yet. Track what works gently for you on the right.
-              </p>
-            ) : (
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {state.skinHair.products.map((prod) => (
-                  <div
-                    key={prod.id}
-                    className="group flex items-start justify-between gap-2 rounded-2xl border border-cream-300/60 bg-cream-50/60 p-3.5"
-                  >
-                    <div>
-                      <span className="inline-block rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent-deep)]">
-                        {prod.category}
-                      </span>
-                      <p className="mt-1.5 text-sm font-medium text-brown-700">{prod.name}</p>
-                      {prod.note ? (
-                        <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{prod.note}</p>
-                      ) : null}
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${prod.name}`}
-                      onClick={() => actions.removeSkinHairProduct(prod.id)}
-                      className="rounded-lg p-1 text-[var(--ink-muted)] opacity-70 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 hover:bg-pink-100 hover:text-brown-700 cursor-pointer"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
+        <div className="space-y-4">
+          {expiringProducts.length > 0 ? (
+            <div
+              role="status"
+              className="glass-chrome flex items-center gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-brown-700"
+            >
+              <AlertTriangle size={15} className="shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>
+                <strong className="font-semibold">
+                  {expiringProducts.length} {expiringProducts.length === 1 ? 'product' : 'products'}
+                </strong>{' '}
+                expired or expiring within {PRODUCT_EXPIRY_WARN_DAYS} days:{' '}
+                {expiringProducts
+                  .slice(0, 3)
+                  .map((x) => `${x.product.name} (${x.status?.label})`)
+                  .join(', ')}
+                {expiringProducts.length > 3 ? ` +${expiringProducts.length - 3} more` : ''}
+              </span>
+            </div>
+          ) : null}
 
-          <Card className="h-fit lg:col-span-4">
-            <h2 className="font-serif text-lg font-medium text-brown-700">Add product</h2>
-            <form onSubmit={handleAddProduct} className="mt-4 space-y-3">
-              <input
-                required
-                value={prodName}
-                onChange={(e) => setProdName(e.target.value)}
-                placeholder="e.g. Gentle Gel Cleanser"
-                maxLength={80}
-                className="w-full rounded-2xl border border-cream-300 bg-cream-50/80 px-3.5 py-2.5 text-sm"
-              />
-              <select
-                value={prodCat}
-                onChange={(e) => setProdCat(e.target.value)}
-                className="w-full rounded-2xl border border-cream-300 bg-cream-50/80 px-3.5 py-2.5 text-sm"
-              >
-                <option value="Skincare">Skincare</option>
-                <option value="Sunscreen">Sunscreen</option>
-                <option value="Haircare">Haircare</option>
-                <option value="Body">Body</option>
-              </select>
-              <input
-                value={prodNote}
-                onChange={(e) => setProdNote(e.target.value)}
-                placeholder="Short note (optional)"
-                maxLength={200}
-                className="w-full rounded-2xl border border-cream-300 bg-cream-50/80 px-3.5 py-2.5 text-sm"
-              />
-              <Button type="submit" className="w-full pill-active hover:opacity-90">
-                <Plus size={15} /> Save product
-              </Button>
-            </form>
-          </Card>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+            <Card className="rounded-2xl p-6 lg:col-span-8">
+              <h2 className="font-serif text-lg font-medium text-brown-700">Your product shelf</h2>
+              {state.skinHair.products.length === 0 ? (
+                <p className="py-10 text-center text-sm text-[var(--ink-muted)]">
+                  No products logged yet. Track what works gently for you on the right.
+                </p>
+              ) : (
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {state.skinHair.products.map((prod) => {
+                    const resolved = resolveProductExpiry(prod)
+                    const status = resolved
+                      ? getExpiryStatus(
+                          resolved.date,
+                          todayKey,
+                          PRODUCT_EXPIRY_WARN_DAYS,
+                          resolved.source,
+                        )
+                      : null
+                    return (
+                      <div
+                        key={prod.id}
+                        className="group flex items-start justify-between gap-2 rounded-xl border border-cream-300/60 bg-cream-50/60 p-3.5"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-block rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent-deep)]">
+                              {prod.category}
+                            </span>
+                            {status ? (
+                              <span
+                                title={`Effective expiry ${formatFullDate(status.effectiveDate)}${status.source === 'pao' ? ' (from PAO)' : ''}`}
+                                className={cn(
+                                  'font-metric rounded-full px-2 py-0.5 text-[10px] font-medium',
+                                  status.tone === 'expired'
+                                    ? 'status-danger'
+                                    : status.tone === 'soon'
+                                      ? 'status-warn'
+                                      : 'bg-cream-200/80 text-[var(--ink-muted)]',
+                                )}
+                              >
+                                {status.tone === 'safe'
+                                  ? `Exp ${formatFullDate(status.effectiveDate)}${status.source === 'pao' ? ' · PAO' : ''}`
+                                  : `${status.label}${status.source === 'pao' ? ' (PAO)' : ''}`}
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="mt-1.5 text-sm font-medium text-brown-700">{prod.name}</p>
+                          {prod.note ? (
+                            <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{prod.note}</p>
+                          ) : null}
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${prod.name}`}
+                          onClick={() => actions.removeSkinHairProduct(prod.id)}
+                          className="rounded-lg p-1 text-[var(--ink-muted)] opacity-70 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 hover:bg-pink-100 hover:text-brown-700 cursor-pointer"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </Card>
+
+            <Card className="h-fit rounded-2xl p-6 lg:col-span-4">
+              <h2 className="font-serif text-lg font-medium text-brown-700">Add product</h2>
+              <form onSubmit={handleAddProduct} className="mt-4 space-y-3">
+                <input
+                  required
+                  value={prodName}
+                  onChange={(e) => setProdName(e.target.value)}
+                  placeholder="e.g. Gentle Gel Cleanser"
+                  maxLength={80}
+                  className="h-10 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-3.5 text-sm text-brown-700"
+                />
+                <select
+                  value={prodCat}
+                  onChange={(e) => setProdCat(e.target.value)}
+                  aria-label="Product category"
+                  className="h-10 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-3.5 text-sm text-brown-700"
+                >
+                  <option value="Skincare">Skincare</option>
+                  <option value="Sunscreen">Sunscreen</option>
+                  <option value="Haircare">Haircare</option>
+                  <option value="Body">Body</option>
+                  <option value="Supplement">Supplement / Vitamin</option>
+                  <option value="Medicine">Medicine</option>
+                </select>
+                <input
+                  value={prodNote}
+                  onChange={(e) => setProdNote(e.target.value)}
+                  placeholder="Short note (optional)"
+                  maxLength={200}
+                  className="h-10 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-3.5 text-sm text-brown-700"
+                />
+                <label className="block text-[11px] font-medium text-[var(--ink-muted)]">
+                  Printed expiry date (optional)
+                  <input
+                    type="date"
+                    value={prodExpiry}
+                    onChange={(e) => setProdExpiry(e.target.value)}
+                    className="mt-1 h-10 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-3.5 text-sm text-brown-700"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block text-[11px] font-medium text-[var(--ink-muted)]">
+                    Opened date
+                    <input
+                      type="date"
+                      value={prodOpened}
+                      onChange={(e) => setProdOpened(e.target.value)}
+                      className="mt-1 h-10 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-2.5 text-xs text-brown-700"
+                    />
+                  </label>
+                  <label className="block text-[11px] font-medium text-[var(--ink-muted)]">
+                    PAO (after open)
+                    <select
+                      value={prodPao}
+                      onChange={(e) => setProdPao(e.target.value)}
+                      className="mt-1 h-10 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-2.5 text-xs text-brown-700"
+                    >
+                      <option value="">None</option>
+                      <option value="3">3M</option>
+                      <option value="6">6M</option>
+                      <option value="12">12M</option>
+                      <option value="18">18M</option>
+                      <option value="24">24M</option>
+                    </select>
+                  </label>
+                </div>
+                <Button type="submit" className="h-10 w-full rounded-xl pill-active hover:opacity-90">
+                  <Plus size={15} /> Save product
+                </Button>
+              </form>
+            </Card>
+          </div>
         </div>
       )}
 

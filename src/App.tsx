@@ -3,20 +3,9 @@ import { AppShell } from '@/components/layout/AppShell'
 import { useLenisControl } from '@/components/layout/LenisProvider'
 import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { TodayView } from '@/components/views/TodayView'
+import { ROUTE_TITLES } from '@/lib/routePrefetch'
 import { parseRouteHash, routeHref } from '@/lib/router'
 import type { GrowthTab, NotebookTab, RouteId } from '@/types'
-
-const ROUTE_TITLES: Record<RouteId, string> = {
-  today: 'Today',
-  wellness: 'Wellness',
-  calendar: 'Calendar',
-  groceries: 'Groceries',
-  'skin-hair': 'Skin & Hair',
-  notebook: 'Notebook',
-  money: 'Money',
-  growth: 'Growth',
-  settings: 'Settings',
-}
 
 const WellnessView = lazy(() =>
   import('@/components/views/WellnessView').then((m) => ({ default: m.WellnessView })),
@@ -140,14 +129,16 @@ export function App() {
     <AppShell activeRoute={parsed.route} onNavigate={navigate}>
       <ErrorBoundary scope={parsed.route} key={parsed.route}>
         <Suspense fallback={<ViewFallback />}>
-          <RouterOutlet
-            route={parsed.route}
-            notebookTab={notebookTab}
-            growthTab={growthTab}
-            onNavigate={navigate}
-            onNotebookTab={handleNotebookTab}
-            onGrowthTab={handleGrowthTab}
-          />
+          <div key={parsed.route} className="route-enter">
+            <RouterOutlet
+              route={parsed.route}
+              notebookTab={notebookTab}
+              growthTab={growthTab}
+              onNavigate={navigate}
+              onNotebookTab={handleNotebookTab}
+              onGrowthTab={handleGrowthTab}
+            />
+          </div>
         </Suspense>
       </ErrorBoundary>
     </AppShell>

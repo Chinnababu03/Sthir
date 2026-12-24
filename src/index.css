@@ -2,97 +2,105 @@
 @custom-variant dark (&:where([data-theme='twilight'], [data-theme='twilight'] *, [data-theme='forest'], [data-theme='forest'] *));
 
 @theme {
-  --font-serif: 'Fraunces', ui-serif, Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-journal: 'Newsreader', ui-serif, Georgia, serif;
-  --font-metric: 'Outfit', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+  --font-serif: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  --font-journal: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  --font-metric: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif;
 
   --color-cream-50: #ffffff;
-  --color-cream-100: #e7e9ed;
-  --color-cream-200: #eceef2;
-  --color-cream-300: #d8dce3;
+  --color-cream-100: #e8ecf2;
+  --color-cream-200: #dfe5ee;
+  --color-cream-300: #c8d1de;
 
-  --color-sage-100: #e4ede1;
-  --color-sage-200: #cbddc6;
-  --color-sage-300: #a4c39c;
-  --color-sage-400: #7da275;
-  --color-sage-500: #63875b;
-  --color-sage-600: #4c6c46;
+  --color-sage-100: #e5f2ff;
+  --color-sage-200: #c2e0ff;
+  --color-sage-300: #85c1ff;
+  --color-sage-400: #3a96ff;
+  --color-sage-500: #007aff;
+  --color-sage-600: #005ecb;
 
-  --color-lavender-100: #ebe7f4;
-  --color-lavender-200: #d7cee9;
-  --color-lavender-300: #b2a3d4;
-  --color-lavender-400: #8c78ba;
-  --color-lavender-900: #242138;
-  --color-lavender-950: #171528;
+  --color-lavender-100: #eeeaff;
+  --color-lavender-200: #dcd4ff;
+  --color-lavender-300: #b6a6ff;
+  --color-lavender-400: #7d67ff;
+  --color-lavender-900: #1b1d2e;
+  --color-lavender-950: #0b0d14;
 
-  --color-peach-100: #f8ebe0;
-  --color-peach-200: #f1d4bb;
-  --color-peach-300: #e7b992;
-  --color-peach-400: #d89660;
+  --color-peach-100: #fff0e5;
+  --color-peach-200: #ffd8bd;
+  --color-peach-300: #ffb888;
+  --color-peach-400: #ff9500;
 
-  --color-pink-100: #f6e7ec;
-  --color-pink-200: #eccad5;
-  --color-pink-300: #dba5b7;
+  --color-pink-100: #ffe9f0;
+  --color-pink-200: #ffc6d8;
+  --color-pink-300: #ff8fb3;
 
-  --color-beige-100: #f0ece6;
-  --color-beige-200: #e1d9ce;
-  --color-beige-300: #cfc4b5;
+  --color-beige-100: #edf0f5;
+  --color-beige-200: #dfe4ec;
+  --color-beige-300: #c8d0dc;
 
-  --color-brown-400: #696c75;
-  --color-brown-500: #555861;
-  --color-brown-600: #35373e;
-  --color-brown-700: #16171a;
+  --color-brown-400: #6e7380;
+  --color-brown-500: #525763;
+  --color-brown-600: #313540;
+  --color-brown-700: #111318;
 
-  --shadow-soft: 0 4px 16px rgba(18, 20, 26, 0.05), 0 12px 32px rgba(18, 20, 26, 0.06);
-  --shadow-soft-lg: 0 8px 24px rgba(18, 20, 26, 0.08), 0 20px 48px rgba(18, 20, 26, 0.1);
+  --shadow-soft: 0 2px 10px rgba(15, 23, 42, 0.05), 0 12px 32px rgba(15, 23, 42, 0.08);
+  --shadow-soft-lg: 0 6px 20px rgba(15, 23, 42, 0.08), 0 24px 48px rgba(15, 23, 42, 0.12);
 
   --radius-2xl: 1.25rem;
-  --radius-3xl: 1.75rem;
+  --radius-3xl: 1.625rem;
 }
 
 /* ============================================================================
-   7 Full-Surface Themes — WCAG AA ink-muted (>= 4.5:1) & semantic active pills
+   Apple macOS Liquid Glass Themes — Light (Sequoia Day) & Dark (Midnight)
    ============================================================================ */
 
 :root,
 :root[data-theme='pearl'] {
   color-scheme: light;
   --color-cream-50: #ffffff;
-  --color-cream-100: #e6e8ec;
-  --color-cream-200: #eceef2;
-  --color-cream-300: #d4d8e0;
-  --color-brown-400: #5e626c;
-  --color-brown-500: #4c5059;
-  --color-brown-600: #2f3239;
-  --color-brown-700: #141518;
-  --ink-muted: #535762;
-  --accent-soft: #e3ece0;
-  --accent-mid: #a4c39c;
-  --accent-main: #4f7349;
-  --accent-deep: #375432;
-  --accent-fg: #fdfefd;
-  --status-danger-bg: #fde8ec;
-  --status-danger-fg: #9f1239;
-  --status-warn-bg: #fef3c7;
-  --status-warn-fg: #92400e;
-  --shelf-from: #ece8e1;
-  --shelf-to: #ddd6cb;
-  --shelf-ledge-from: #7a6552;
-  --shelf-ledge-to: #4d3e31;
-  --pill-active-bg: #141518;
-  --pill-active-fg: #fdfdfe;
-  --frost-orb-1: rgba(203, 224, 198, 0.72);
-  --frost-orb-2: rgba(244, 214, 191, 0.68);
-  --frost-orb-3: rgba(214, 204, 236, 0.62);
-  --frost-orb-4: rgba(196, 214, 230, 0.58);
-  --glass-bg: rgba(255, 255, 255, 0.62);
-  --glass-bg-strong: rgba(255, 255, 255, 0.72);
-  --glass-border: rgba(255, 255, 255, 0.92);
-  --glass-edge: rgba(20, 22, 28, 0.08);
+  --color-cream-100: #e8ecf4;
+  --color-cream-200: #dde4f0;
+  --color-cream-300: #c7d1e0;
+  --color-brown-400: #687082;
+  --color-brown-500: #4c5363;
+  --color-brown-600: #2b303c;
+  --color-brown-700: #0e1117;
+  --ink-muted: #4e5668;
+  --accent-soft: rgba(0, 122, 255, 0.13);
+  --accent-mid: #5ac8fa;
+  --accent-main: #007aff;
+  --accent-deep: #0058c4;
+  --accent-fg: #ffffff;
+  --status-danger-bg: rgba(255, 59, 48, 0.13);
+  --status-danger-fg: #c22219;
+  --status-warn-bg: rgba(255, 149, 0, 0.16);
+  --status-warn-fg: #9a4f00;
+  --shelf-from: #edf1f7;
+  --shelf-to: #dfe6f0;
+  --shelf-ledge-from: #687082;
+  --shelf-ledge-to: #3b4252;
+  --pill-active-bg: #111318;
+  --pill-active-fg: #ffffff;
+  --frost-orb-1: rgba(10, 132, 255, 0.34);
+  --frost-orb-2: rgba(142, 120, 255, 0.28);
+  --frost-orb-3: rgba(255, 148, 128, 0.3);
+  --frost-orb-4: rgba(72, 212, 232, 0.34);
+  --glass-bg: rgba(255, 255, 255, 0.44);
+  --glass-bg-strong: rgba(255, 255, 255, 0.52);
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-edge: rgba(15, 23, 42, 0.08);
   --glass-highlight: rgba(255, 255, 255, 0.96);
-  --shadow-frost: 0 8px 28px rgba(20, 22, 28, 0.06), inset 0 1px 0 var(--glass-highlight);
-  --shadow-frost-lg: 0 14px 40px rgba(20, 22, 28, 0.09), inset 0 1px 0 var(--glass-highlight);
+  --shadow-frost:
+    0 2px 10px rgba(15, 23, 42, 0.045),
+    0 14px 36px rgba(15, 23, 42, 0.075),
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.4);
+  --shadow-frost-lg:
+    0 6px 20px rgba(15, 23, 42, 0.075),
+    0 24px 54px rgba(15, 23, 42, 0.11),
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.45);
 }
 
 :root[data-theme='meadow'] {
@@ -218,52 +226,61 @@
 
 :root[data-theme='twilight'] {
   color-scheme: dark;
-  --color-cream-50: #242038;
-  --color-cream-100: #110e1c;
-  --color-cream-200: #2e2948;
-  --color-cream-300: #423b63;
-  --color-brown-400: #b2a9cf;
-  --color-brown-500: #c6bee0;
-  --color-brown-600: #e0daf0;
-  --color-brown-700: #f6f3fc;
-  --ink-muted: #c2badd;
-  --color-sage-100: #263930;
-  --color-sage-200: #355041;
-  --color-lavender-100: #30284e;
-  --color-lavender-200: #44386c;
-  --color-peach-100: #3f2d2c;
-  --color-peach-200: #593d39;
-  --color-pink-100: #3e2839;
-  --color-pink-200: #5a3852;
-  --color-beige-100: #27223c;
-  --color-beige-200: #1e1a30;
-  --color-beige-300: #3b3459;
-  --accent-soft: #332c54;
-  --accent-mid: #7c67bd;
-  --accent-main: #b49ef2;
-  --accent-deep: #e2dafd;
-  --accent-fg: #14121d;
-  --status-danger-bg: rgba(244, 63, 94, 0.22);
-  --status-danger-fg: #fecdd3;
-  --status-warn-bg: rgba(245, 158, 11, 0.22);
-  --status-warn-fg: #fde68a;
-  --shelf-from: #2a2440;
-  --shelf-to: #1d192f;
-  --shelf-ledge-from: #493e69;
-  --shelf-ledge-to: #2d2544;
-  --pill-active-bg: #f6f3fc;
-  --pill-active-fg: #181427;
-  --frost-orb-1: rgba(128, 98, 224, 0.42);
-  --frost-orb-2: rgba(218, 132, 182, 0.28);
-  --frost-orb-3: rgba(86, 152, 214, 0.28);
-  --frost-orb-4: rgba(102, 192, 168, 0.2);
-  --glass-bg: rgba(34, 29, 54, 0.56);
-  --glass-bg-strong: rgba(30, 26, 48, 0.72);
+  --color-cream-50: #1c202e;
+  --color-cream-100: #0a0d16;
+  --color-cream-200: #282f44;
+  --color-cream-300: #3c4561;
+  --color-brown-400: #9aa4ba;
+  --color-brown-500: #b2bbd0;
+  --color-brown-600: #dce3f0;
+  --color-brown-700: #f7f9fc;
+  --ink-muted: #9aa4ba;
+  --color-sage-100: rgba(10, 132, 255, 0.18);
+  --color-sage-200: rgba(10, 132, 255, 0.3);
+  --color-lavender-100: rgba(94, 92, 230, 0.18);
+  --color-lavender-200: rgba(94, 92, 230, 0.3);
+  --color-peach-100: rgba(255, 159, 10, 0.16);
+  --color-peach-200: rgba(255, 159, 10, 0.28);
+  --color-pink-100: rgba(255, 55, 95, 0.16);
+  --color-pink-200: rgba(255, 55, 95, 0.28);
+  --color-beige-100: rgba(34, 38, 54, 0.65);
+  --color-beige-200: rgba(22, 25, 36, 0.72);
+  --color-beige-300: rgba(255, 255, 255, 0.14);
+  --accent-soft: rgba(10, 132, 255, 0.2);
+  --accent-mid: #409cff;
+  --accent-main: #0a84ff;
+  --accent-deep: #70b7ff;
+  --accent-fg: #ffffff;
+  --status-danger-bg: rgba(255, 69, 58, 0.2);
+  --status-danger-fg: #ff9c94;
+  --status-warn-bg: rgba(255, 159, 10, 0.22);
+  --status-warn-fg: #ffd27d;
+  /* Ensure nested subtle surfaces inside Liquid Glass stay glassy, not opaque blocks */
+  --shelf-from: #22273a;
+  --shelf-to: #141826;
+  --shelf-ledge-from: #404860;
+  --shelf-ledge-to: #222738;
+  --pill-active-bg: #ffffff;
+  --pill-active-fg: #0b0d14;
+  --frost-orb-1: rgba(10, 132, 255, 0.36);
+  --frost-orb-2: rgba(94, 92, 230, 0.34);
+  --frost-orb-3: rgba(48, 209, 194, 0.24);
+  --frost-orb-4: rgba(191, 90, 242, 0.2);
+  --glass-bg: rgba(24, 28, 42, 0.42);
+  --glass-bg-strong: rgba(20, 24, 36, 0.5);
   --glass-border: rgba(255, 255, 255, 0.16);
   --glass-edge: rgba(255, 255, 255, 0.08);
-  --glass-highlight: rgba(255, 255, 255, 0.2);
-  --shadow-frost: 0 10px 34px rgba(4, 3, 12, 0.46), inset 0 1px 0 var(--glass-highlight);
-  --shadow-frost-lg: 0 16px 46px rgba(4, 3, 12, 0.56), inset 0 1px 0 var(--glass-highlight);
+  --glass-highlight: rgba(255, 255, 255, 0.24);
+  --shadow-frost:
+    0 4px 16px rgba(0, 0, 0, 0.34),
+    0 18px 42px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.06);
+  --shadow-frost-lg:
+    0 8px 26px rgba(0, 0, 0, 0.42),
+    0 28px 60px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.08);
 }
 
 :root[data-theme='forest'] {
@@ -316,27 +333,15 @@
   --shadow-frost-lg: 0 16px 46px rgba(3, 8, 5, 0.58), inset 0 1px 0 var(--glass-highlight);
 }
 
-/* Multi-zone typography pairings */
+/* Authentic Apple SF Pro / Inter font stack across every zone (no curly serif fallbacks) */
 :root,
-:root[data-font='studio'] {
-  --font-serif: 'Fraunces', ui-serif, Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-journal: 'Newsreader', ui-serif, Georgia, serif;
-  --font-metric: 'Outfit', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
-}
-
-:root[data-font='atelier'] {
-  --font-serif: 'Cormorant Garamond', ui-serif, Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-journal: 'Newsreader', ui-serif, Georgia, serif;
-  --font-metric: 'Outfit', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
-}
-
+:root[data-font='studio'],
+:root[data-font='atelier'],
 :root[data-font='clean'] {
-  --font-serif: 'Outfit', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
-  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-journal: 'Newsreader', ui-serif, Georgia, serif;
-  --font-metric: 'Outfit', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+  --font-serif: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  --font-journal: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  --font-metric: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif;
 }
 
 /* Optical size harmony for Cormorant Garamond in atelier mode */
@@ -378,18 +383,61 @@
   color: var(--accent-fg);
 }
 
-/* GPU-safe fixed frost backdrop (replaces janky background-attachment: fixed on iOS) */
+/* Vivid Apple macOS Wallpaper Aurora Backdrop — gives real Liquid Glass true refraction */
 .frost-backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
+  overflow: hidden;
   pointer-events: none;
   background-color: var(--color-cream-100);
   background-image:
-    radial-gradient(ellipse 52% 48% at 14% 16%, var(--frost-orb-1) 0%, transparent 72%),
-    radial-gradient(ellipse 48% 46% at 86% 18%, var(--frost-orb-2) 0%, transparent 70%),
-    radial-gradient(ellipse 50% 48% at 72% 84%, var(--frost-orb-3) 0%, transparent 72%),
-    radial-gradient(ellipse 44% 42% at 22% 82%, var(--frost-orb-4) 0%, transparent 70%);
+    radial-gradient(ellipse 68% 60% at 8% 12%, var(--frost-orb-1) 0%, transparent 64%),
+    radial-gradient(ellipse 62% 58% at 92% 14%, var(--frost-orb-2) 0%, transparent 62%),
+    radial-gradient(ellipse 64% 60% at 78% 88%, var(--frost-orb-3) 0%, transparent 64%),
+    radial-gradient(ellipse 58% 54% at 18% 86%, var(--frost-orb-4) 0%, transparent 62%);
+}
+
+@keyframes auroraDrift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -2.5%, 0) scale(1.06);
+  }
+}
+
+.frost-backdrop::before,
+.frost-backdrop::after {
+  content: '';
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(72px);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.frost-backdrop::before {
+  width: 58vw;
+  height: 58vw;
+  max-width: 760px;
+  max-height: 760px;
+  top: -14%;
+  left: -10%;
+  background: radial-gradient(circle, var(--frost-orb-1) 0%, var(--frost-orb-4) 48%, transparent 74%);
+  animation: auroraDrift 18s ease-in-out infinite;
+}
+
+.frost-backdrop::after {
+  width: 52vw;
+  height: 52vw;
+  max-width: 680px;
+  max-height: 680px;
+  bottom: -16%;
+  right: -8%;
+  background: radial-gradient(circle, var(--frost-orb-2) 0%, var(--frost-orb-3) 50%, transparent 74%);
+  animation: auroraDrift 22s ease-in-out infinite reverse;
 }
 
 /* Distinct font zone utilities */
@@ -401,8 +449,8 @@
 
 .font-metric {
   font-family: var(--font-metric);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.028em;
 }
 
 .pill-active {
@@ -410,15 +458,47 @@
   color: var(--pill-active-fg);
 }
 
-/* Whisper-subtle mineral grain overlay for authentic tactile frosted glass */
+/* Apple Health-style soft tinted icon well */
+.icon-well {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 0.65rem;
+  flex-shrink: 0;
+  background-color: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+/* GPU-free optical sheen overlay (replaces continuous SVG feTurbulence repaint drain) */
 .frost-grain {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  opacity: 0.032;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 180px 180px;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0) 42%,
+    rgba(0, 0, 0, 0.015) 100%
+  );
+}
+
+/* Compositor-only route transition */
+@keyframes routeEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.route-enter {
+  animation: routeEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Razor-thin top scroll progress hairline */
@@ -435,25 +515,25 @@
   opacity: 0.78;
 }
 
-/* Frost Glass Surfaces — specular rim light + cursor spotlight + GPU-safe blur */
+/* Authentic Apple macOS Liquid Glass — deep blur, high saturation, luminous rim catchlight */
 .glass-card {
   position: relative;
   overflow: hidden;
   background-color: var(--glass-bg);
   background-image: linear-gradient(
-    150deg,
-    rgba(255, 255, 255, 0.24) 0%,
-    rgba(255, 255, 255, 0.04) 48%,
-    rgba(255, 255, 255, 0.12) 100%
+    145deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.08) 48%,
+    rgba(255, 255, 255, 0.22) 100%
   );
   border: 1px solid var(--glass-border);
-  box-shadow: var(--shadow-frost), 0 0 0 1px var(--glass-edge);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: var(--shadow-frost), 0 0 0 0.5px var(--glass-edge);
+  backdrop-filter: blur(22px) saturate(190%) brightness(1.04);
+  -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.04);
   transition:
-    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease;
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease;
 }
 
 .glass-card::after {
@@ -465,10 +545,10 @@
   opacity: 0;
   background: radial-gradient(
     280px circle at var(--spot-x, 50%) var(--spot-y, 50%),
-    rgba(255, 255, 255, 0.26),
+    rgba(255, 255, 255, 0.38),
     transparent 68%
   );
-  transition: opacity 280ms ease;
+  transition: opacity 260ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -480,44 +560,70 @@
 .glass-chrome {
   background-color: var(--glass-bg-strong);
   background-image: linear-gradient(
-    165deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.02) 60%
+    160deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.08) 58%,
+    rgba(255, 255, 255, 0.18) 100%
   );
   border: 1px solid var(--glass-border);
-  box-shadow: var(--shadow-frost), 0 0 0 1px var(--glass-edge);
-  backdrop-filter: blur(18px) saturate(155%);
-  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  box-shadow: var(--shadow-frost), 0 0 0 0.5px var(--glass-edge);
+  backdrop-filter: blur(26px) saturate(200%) brightness(1.05);
+  -webkit-backdrop-filter: blur(26px) saturate(200%) brightness(1.05);
 }
 
 :root[data-theme='twilight'] .glass-card,
 :root[data-theme='forest'] .glass-card {
   background-image: linear-gradient(
-    150deg,
-    rgba(255, 255, 255, 0.09) 0%,
-    rgba(255, 255, 255, 0.01) 52%,
-    rgba(255, 255, 255, 0.04) 100%
+    145deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(255, 255, 255, 0.025) 50%,
+    rgba(255, 255, 255, 0.06) 100%
   );
+  backdrop-filter: blur(22px) saturate(185%) brightness(1.08);
+  -webkit-backdrop-filter: blur(22px) saturate(185%) brightness(1.08);
+}
+
+:root[data-theme='twilight'] .glass-chrome,
+:root[data-theme='forest'] .glass-chrome {
+  background-image: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 60%
+  );
+  backdrop-filter: blur(26px) saturate(195%) brightness(1.1);
+  -webkit-backdrop-filter: blur(26px) saturate(195%) brightness(1.1);
 }
 
 :root[data-theme='twilight'] .glass-card::after,
 :root[data-theme='forest'] .glass-card::after {
   background: radial-gradient(
     280px circle at var(--spot-x, 50%) var(--spot-y, 50%),
-    rgba(255, 255, 255, 0.1),
+    rgba(255, 255, 255, 0.12),
     transparent 70%
   );
 }
 
 @media (min-width: 768px) {
   .glass-card {
-    backdrop-filter: blur(24px) saturate(160%);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(34px) saturate(200%) brightness(1.05);
+    -webkit-backdrop-filter: blur(34px) saturate(200%) brightness(1.05);
   }
 
   .glass-chrome {
-    backdrop-filter: blur(26px) saturate(165%);
-    -webkit-backdrop-filter: blur(26px) saturate(165%);
+    backdrop-filter: blur(40px) saturate(220%) brightness(1.06);
+    -webkit-backdrop-filter: blur(40px) saturate(220%) brightness(1.06);
+  }
+
+  :root[data-theme='twilight'] .glass-card,
+  :root[data-theme='forest'] .glass-card {
+    backdrop-filter: blur(34px) saturate(195%) brightness(1.12);
+    -webkit-backdrop-filter: blur(34px) saturate(195%) brightness(1.12);
+  }
+
+  :root[data-theme='twilight'] .glass-chrome,
+  :root[data-theme='forest'] .glass-chrome {
+    backdrop-filter: blur(40px) saturate(210%) brightness(1.14);
+    -webkit-backdrop-filter: blur(40px) saturate(210%) brightness(1.14);
   }
 }
 
@@ -574,6 +680,7 @@
   body {
     @apply text-brown-700 font-sans antialiased;
     background-color: var(--color-cream-100);
+    letter-spacing: -0.011em;
     min-height: 100vh;
     transition: color 200ms ease;
   }
@@ -582,8 +689,9 @@
   h2,
   h3,
   h4 {
-    @apply font-serif text-brown-700;
-    letter-spacing: -0.015em;
+    @apply font-sans text-brown-700;
+    font-weight: 600;
+    letter-spacing: -0.025em;
   }
 
   button:not(:disabled),
@@ -592,6 +700,22 @@
   textarea,
   select {
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--accent-main)] focus-visible:ring-offset-cream-50;
+  }
+
+  /* Crisp macOS-style select chevron inset cleanly away from rounded borders */
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 2.35rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235b5e67' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.85rem center;
+    background-size: 14px 14px;
+  }
+
+  :root[data-theme='twilight'] select,
+  :root[data-theme='forest'] select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
 
   @media (prefers-reduced-motion: reduce) {

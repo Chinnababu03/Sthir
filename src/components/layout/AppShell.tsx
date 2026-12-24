@@ -1,22 +1,25 @@
 import { UserButton } from '@clerk/react'
 import gsap from 'gsap'
-import { Menu, Search, Settings } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Menu, Pause, Play, Search, Settings, Timer } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
 import { ToastViewport } from '@/components/ui/toast'
+import { WeeklyReviewModal } from '@/components/widgets/WeeklyReviewModal'
 import { useDialogFocus } from '@/hooks/useDialogFocus'
 import { calculateDayPillars, getLocalDateKey } from '@/lib/gamification'
 import { prefersReducedMotion } from '@/lib/motion'
+import { maybeSendMorningDigest } from '@/lib/notifications'
 import { routeHref } from '@/lib/router'
 import { useAuth } from '@/store/AuthContext'
+import { FocusProvider, useFocus } from '@/store/FocusContext'
 import { useSanctuary } from '@/store/SanctuaryContext'
 import type { RouteId } from '@/types'
 import { CommandPalette } from './CommandPalette'
 import { CreateModal } from './CreateModal'
-import { FocusPill } from './FocusPill'
 import { LenisProvider, useLenisControl } from './LenisProvider'
 import { MobileNav } from './MobileNav'
 import { ScrollProgressBar } from './ScrollProgressBar'
+import { ShortcutsModal } from './ShortcutsModal'
 import { Sidebar } from './Sidebar'
 import { VantaBackdrop } from './VantaBackdrop'
 
@@ -26,17 +29,39 @@ interface AppShellProps {
   children: ReactNode
 }
 
+const SHORTCUT_ROUTES: RouteId[] = [
+  'today',
+  'calendar',
+  'groceries',
+  'skin-hair',
+  'wellness',
+  'notebook',
+  'money',
+  'growth',
+]
+
 function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
   const { state, actions } = useSanctuary()
   const { configured, user } = useAuth()
   const { pause, resume } = useLenisControl()
+  const focus = useFocus()
   const [createOpen, setCreateOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [reviewOpen, setReviewOpen] = useState(false)
   const drawerRef = useRef<HTMLDivElement | null>(null)
   const drawerPanelRef = useRef<HTMLDivElement | null>(null)
+  const [todayKey] = useState(() => getLocalDateKey())
 
-  const todayPillars = calculateDayPillars(state, getLocalDateKey()).pillars
+  useEffect(() => {
+    maybeSendMorningDigest(state)
+  }, [state])
+
+  const todayPillars = useMemo(
+    () => calculateDayPillars(state, todayKey).pillars,
+    [state, todayKey],
+  )
 
   useDialogFocus({
     open: drawerOpen,
@@ -61,11 +86,34 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setPaletteOpen((prev) => !prev)
+        return
+      }
+      const target = event.target as HTMLElement | null
+      const tag = target?.tagName
+      const typing =
+        tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable
+      if (typing) return
+
+      if (event.key === '?' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault()
+        setShortcutsOpen((prev) => !prev)
+        return
+      }
+
+      if (event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        const digit = Number(event.key)
+        if (digit >= 1 && digit <= SHORTCUT_ROUTES.length) {
+          const next = SHORTCUT_ROUTES[digit - 1]
+          if (next) {
+            event.preventDefault()
+            onNavigate(next)
+          }
+        }
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [onNavigate])
 
   useEffect(() => {
     if (!drawerOpen) return
@@ -166,8 +214,39 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
           <main
             id="main-content"
             tabIndex={-1}
-            className="mx-auto w-full max-w-[1380px] flex-1 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 focus:outline-none sm:px-6 sm:pb-12 sm:pt-6 lg:px-8"
+            className="mx-auto w-full max-w-[1380px] flex-1 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 focus:outline-none sm:px-6 sm:pb-12 sm:pt-5 lg:px-8 lg:pt-4"
           >
+            {/* Active focus session bar — visible only while running/paused away from Today */}
+            {focus.isSessionActive && activeRoute !== 'today' ? (
+              <div className="mb-4 flex justify-center">
+                <div className="glass-chrome inline-flex items-center gap-3 rounded-full py-1.5 pl-3.5 pr-2 shadow-soft-lg">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('today')}
+                    className="flex items-center gap-2 text-xs font-medium text-brown-700 hover:opacity-80 cursor-pointer"
+                  >
+                    <Timer
+                      size={14}
+                      className={focus.running ? 'text-[var(--accent-main)] animate-pulse' : 'text-[var(--ink-muted)]'}
+                    />
+                    <span className="font-metric text-sm font-semibold">{focus.formattedTime}</span>
+                    {focus.sessionLabel.trim() ? (
+                      <span className="max-w-[160px] truncate text-[var(--ink-muted)]">
+                        {focus.sessionLabel}
+                      </span>
+                    ) : null}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={focus.toggle}
+                    aria-label={focus.running ? 'Pause focus session' : 'Resume focus session'}
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent-main)] text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-deep)] cursor-pointer"
+                  >
+                    {focus.running ? <Pause size={12} /> : <Play size={12} className="ml-0.5" />}
+                  </button>
+                </div>
+              </div>
+            ) : null}
             {children}
           </main>
         </div>
@@ -216,9 +295,12 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
         onClose={() => setPaletteOpen(false)}
         onNavigate={onNavigate}
         onOpenCreate={() => setCreateOpen(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onOpenReview={() => setReviewOpen(true)}
       />
+      <WeeklyReviewModal open={reviewOpen} onClose={() => setReviewOpen(false)} />
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <CreateModal open={createOpen} onClose={() => setCreateOpen(false)} />
-      <FocusPill />
       <ToastViewport />
     </div>
   )
@@ -227,8 +309,10 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
 export function AppShell(props: AppShellProps) {
   const { state } = useSanctuary()
   return (
-    <LenisProvider enabled={state.settings.smoothScroll}>
-      <AppShellInner {...props} />
-    </LenisProvider>
+    <FocusProvider>
+      <LenisProvider enabled={state.settings.smoothScroll}>
+        <AppShellInner {...props} />
+      </LenisProvider>
+    </FocusProvider>
   )
 }

@@ -114,12 +114,20 @@ export interface CalendarEvent {
   category?: string
 }
 
+export interface ScheduleTemplate {
+  id: string
+  name: string
+  items: { time: string; title: string; subtitle?: string }[]
+}
+
 export interface GroceryItem {
   id: string
   label: string
   quantity?: string
   category: GroceryCategory
   checked: boolean
+  expiryDate?: string // YYYY-MM-DD
+  inPantry?: boolean
 }
 
 export interface RoutineStep {
@@ -134,6 +142,9 @@ export interface SkinHairProduct {
   name: string
   category: string
   note?: string
+  expiryDate?: string // YYYY-MM-DD
+  openedDate?: string // YYYY-MM-DD
+  paoMonths?: number // Period After Opening (e.g. 3, 6, 12, 24)
 }
 
 export interface SkinHairState {
@@ -304,9 +315,15 @@ export interface UserSettings {
   smoothScroll: boolean
   sidebarCollapsed: boolean
   soundEnabled: boolean
+  digestEnabled: boolean
   clearOnSignOut: boolean
   dailyIntention: string
   moodNote: string
+}
+
+export interface FocusDayLog {
+  sessions: number
+  minutes: number
 }
 
 export interface SanctuaryState {
@@ -320,6 +337,9 @@ export interface SanctuaryState {
   workoutGoalClaimed: boolean
   habits: Habit[]
   scheduleItems: ScheduleItem[]
+  scheduleTemplates: ScheduleTemplate[]
+  restDays: string[] // YYYY-MM-DD streak-freeze rest days
+  weeklyPriorities: Record<string, string[]> // YYYY-MM-DD (week Monday) -> top 3 priorities
   trackers: TrackerItem[]
   reminders: ReminderItem[]
   calendarEvents: CalendarEvent[]
@@ -328,6 +348,7 @@ export interface SanctuaryState {
   money: MoneyState
   rules: LifeRule[]
   dayFocus: Record<string, string>
+  focusHistory: Record<string, FocusDayLog>
   hydration: number
   hydrationTarget: number
   hydrationHistory: Record<string, number>

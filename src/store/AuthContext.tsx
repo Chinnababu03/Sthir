@@ -24,20 +24,27 @@ interface AuthContextValue {
   user: AuthUser | null
   guestMode: boolean
   signOut: () => Promise<void>
+  openUserProfile: () => void
   enterGuestMode: () => void
   leaveGuestMode: () => void
 }
 
 const GUEST_STORAGE_KEY = 'sanctuary:guest_mode'
 const CLEAR_FLAG_PREFIX = 'sanctuary:clear_on_signout:'
+const DIRTY_FLAG_PREFIX = 'sanctuary:dirty:'
 const clerkKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined
 
 function clearUserLocalCacheIfFlagged(prevUserId: string) {
   try {
+    // Safety gate: never wipe unsynced local edits on sign-out so data cannot be lost.
+    const dirty = window.localStorage.getItem(`${DIRTY_FLAG_PREFIX}${prevUserId}`)
+    if (dirty === '1') return
+
     const flag = window.localStorage.getItem(`${CLEAR_FLAG_PREFIX}${prevUserId}`)
     if (flag === '0') return
     window.localStorage.removeItem(`sanctuary:state:v2:${prevUserId}`)
     window.localStorage.removeItem(`${CLEAR_FLAG_PREFIX}${prevUserId}`)
+    window.localStorage.removeItem(`${DIRTY_FLAG_PREFIX}${prevUserId}`)
   } catch {
     // Ignore storage restrictions
   }
@@ -62,7 +69,7 @@ function readInitialGuest(): boolean {
 function ClerkAuthAdapter({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn, user } = useUser()
   const { session } = useSession()
-  const { signOut: clerkSignOut } = useClerk()
+  const { signOut: clerkSignOut, openUserProfile: clerkOpenUserProfile } = useClerk()
   const [guestMode, setGuestMode] = useState<boolean>(() => readInitialGuest())
   const prevUserIdRef = useRef<string | null>(null)
 
@@ -129,6 +136,10 @@ function ClerkAuthAdapter({ children }: { children: ReactNode }) {
     setGuestMode(false)
   }, [])
 
+  const openUserProfile = useCallback(() => {
+    clerkOpenUserProfile()
+  }, [clerkOpenUserProfile])
+
   const value = useMemo<AuthContextValue>(
     () => ({
       configured: true,
@@ -136,10 +147,11 @@ function ClerkAuthAdapter({ children }: { children: ReactNode }) {
       user: authUser,
       guestMode: authUser ? false : guestMode,
       signOut,
+      openUserProfile,
       enterGuestMode,
       leaveGuestMode,
     }),
-    [authUser, enterGuestMode, guestMode, isLoaded, leaveGuestMode, signOut],
+    [authUser, enterGuestMode, guestMode, isLoaded, leaveGuestMode, openUserProfile, signOut],
   )
 
   return <AuthContext value={value}>{children}</AuthContext>
@@ -156,6 +168,7 @@ function LocalAuthFallback({ children }: { children: ReactNode }) {
       user: null,
       guestMode: true,
       signOut: noop,
+      openUserProfile: noopSync,
       enterGuestMode: noopSync,
       leaveGuestMode: noopSync,
     }),

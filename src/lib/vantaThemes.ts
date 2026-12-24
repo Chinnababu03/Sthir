@@ -47,33 +47,33 @@ export interface VantaPaletteConfig {
 const VANTA_PALETTES: Record<ThemeId, VantaPaletteConfig> = {
   pearl: {
     fog: {
-      highlightColor: 0xf6d5b8, // warm peach light refraction
-      midtoneColor: 0xb7d4b4,   // botanical sage mist
-      lowlightColor: 0xb6a9d9,  // cool lavender depth
-      baseColor: 0xe6e8ee,
-      blurFactor: 0.65,
-      speed: 1.0,
+      highlightColor: 0xffbfa3, // warm sunrise peach refraction
+      midtoneColor: 0x7ac7ff,   // glacial macOS sky blue
+      lowlightColor: 0xa89cff,  // prism violet depth
+      baseColor: 0xe8eef8,
+      blurFactor: 0.62,
+      speed: 0.9,
       zoom: 1.0,
     },
     clouds: {
-      backgroundColor: 0xdce2ec,
-      skyColor: 0x99b8d4,
-      cloudColor: 0xfbfcfd,
-      cloudShadowColor: 0x73869c,
-      sunColor: 0xf2c59c,
-      sunGlareColor: 0xebc09a,
-      sunlightColor: 0xf8e2ca,
-      speed: 0.85,
+      backgroundColor: 0xdce7f5,
+      skyColor: 0x6eaef0,
+      cloudColor: 0xffffff,
+      cloudShadowColor: 0x6d87a8,
+      sunColor: 0xffd2a6,
+      sunGlareColor: 0xffc694,
+      sunlightColor: 0xffe8d2,
+      speed: 0.78,
     },
     waves: {
-      color: 0x9eb2c8,
-      shininess: 30,
+      color: 0x79b4eb,
+      shininess: 38,
       waveHeight: 16,
-      waveSpeed: 0.78,
+      waveSpeed: 0.72,
       zoom: 0.88,
     },
-    veilColor: 'rgba(235, 238, 243, 0.16)',
-    canvasOpacity: 0.9,
+    veilColor: 'rgba(232, 236, 244, 0.14)',
+    canvasOpacity: 0.92,
   },
   meadow: {
     fog: {
@@ -197,32 +197,32 @@ const VANTA_PALETTES: Record<ThemeId, VantaPaletteConfig> = {
   },
   twilight: {
     fog: {
-      highlightColor: 0x8a72c8,
-      midtoneColor: 0x453578,
-      lowlightColor: 0x20193d,
-      baseColor: 0x120f1e,
-      blurFactor: 0.7,
-      speed: 0.9,
+      highlightColor: 0x0a84ff, // Apple dark mode System Blue glow
+      midtoneColor: 0x4f46e5,   // Sequoia indigo aurora
+      lowlightColor: 0x1e3a5f,  // deep sapphire twilight
+      baseColor: 0x0a0d16,
+      blurFactor: 0.62,
+      speed: 0.82,
       zoom: 1.0,
     },
     clouds: {
-      backgroundColor: 0x120f1e,
-      skyColor: 0x2c2350,
-      cloudColor: 0x5c4c8e,
-      cloudShadowColor: 0x120f1e,
-      sunColor: 0xb199ee,
-      sunGlareColor: 0x836bc2,
-      sunlightColor: 0x9178d4,
-      speed: 0.78,
+      backgroundColor: 0x0a0d16,
+      skyColor: 0x1e3a8a,
+      cloudColor: 0x3b82f6,
+      cloudShadowColor: 0x0a0d16,
+      sunColor: 0x60a5fa,
+      sunGlareColor: 0x3b82f6,
+      sunlightColor: 0x93c5fd,
+      speed: 0.7,
     },
     waves: {
-      color: 0x35295c,
-      shininess: 40,
+      color: 0x172554,
+      shininess: 46,
       waveHeight: 16,
-      waveSpeed: 0.7,
+      waveSpeed: 0.65,
       zoom: 0.9,
     },
-    veilColor: 'rgba(18, 15, 30, 0.2)',
+    veilColor: 'rgba(10, 13, 22, 0.22)',
     canvasOpacity: 0.92,
   },
   forest: {

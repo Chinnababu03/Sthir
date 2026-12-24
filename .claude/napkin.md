@@ -23,7 +23,9 @@
    Do instead: list explicit folders (`src, docs, public`) with `Get-ChildItem -Recurse -File`.
 
 ## Domain Behavior Guardrails
-1. **[2026-12-22] Full-surface Frost UI + Vanta (`three@0.134.0`) + Lenis + GSAP (zero `framer-motion`)**
+1. **[2026-12-24] macOS Liquid Glass optical material + GPU-safe performance**
+   Do instead: keep Pearl canvas at `#f5f5f7`, lead fonts with Apple SF Pro (`-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text'`), use GPU-free linear sheen on `.frost-grain` (no live SVG `<feTurbulence>`), gate `VantaBackdrop` via `isVantaCapableDevice()` (`capableDevice` prop on `shouldEnableVanta`), split `motion-vendor` (`gsap`/`lenis`) in `vite.config.ts`, and warm-load lazy views with `prefetchRoute(id)` on hover/focus.
+2. **[2026-12-22] Full-surface Frost UI + Vanta (`three@0.134.0`) + Lenis + GSAP (zero `framer-motion`)**
    Do instead: keep `VantaBackdrop` on explicit props (`theme`, `effect`, `surfaceStyle`) so `AuthScreen` uses fixed `pearl` + `fog`. Always dispose Vanta with `destroy()` + `renderer.forceContextLoss()`/`dispose()` + `createCancelGuard()`. Gate CSS `scroll-behavior: smooth` behind `html.native-smooth-scroll` when Lenis is off, and ref-count `pause()`/`resume()` across `Modal`, mobile drawer, and `ToastViewport` level-up dialogs. Scope Cairn GSAP selectors strictly to `[data-cairn="hero"]`.
 1. **[2026-12-22] Vanta.js dist files are double-wrapped webpack UMD bundles under Vite 8**
    Do instead: unwrap dynamic imports with `resolveVantaFactory(rawMod)` (`mod`, `mod.default`, or `mod.default.default`) in `src/lib/motion.ts` and warn via `console.warn` on failure instead of silently swallowing errors.
