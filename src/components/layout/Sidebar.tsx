@@ -24,10 +24,8 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
 import { useToday } from '@/hooks/useToday'
 import { getExpiringAlerts } from '@/lib/expiry'
-import { calculateDayPillars } from '@/lib/gamification'
 import { getRefillAlerts } from '@/lib/recurrence'
 import { prefetchRoute } from '@/lib/routePrefetch'
 import { routeHref } from '@/lib/router'
@@ -108,10 +106,6 @@ export function Sidebar({
     }
   }, [])
   const todayKey = useToday()
-  const todayPillars = useMemo(
-    () => calculateDayPillars(state, todayKey).pillars,
-    [state, todayKey],
-  )
   const expiryBadges = useMemo(() => {
     const alerts = getExpiringAlerts(state, todayKey)
     const groceryAlerts = alerts.filter((a) => a.kind === 'grocery')
@@ -177,7 +171,11 @@ export function Sidebar({
           aria-label="Sthir home"
           className={cn('flex items-center gap-2 rounded-xl', isCompact && 'justify-center')}
         >
-          <CairnIllustration pillars={todayPillars} size="sm" />
+          <img
+            src="/icon-192.png"
+            alt=""
+            className="h-8 w-8 shrink-0 rounded-[9px] shadow-soft"
+          />
           {!isCompact ? (
             <span className="font-serif text-lg font-medium text-brown-700">Sthir</span>
           ) : null}

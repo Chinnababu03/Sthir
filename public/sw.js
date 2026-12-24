@@ -1,7 +1,7 @@
 // Sthir Offline-First Service Worker + Web Push listener.
 // Never caches Clerk/Supabase API traffic.
-const CACHE_NAME = 'sthir-static-v3'
-const SHELL_ASSETS = ['/', '/index.html', '/theme-init.js', '/favicon.svg', '/manifest.webmanifest']
+const CACHE_NAME = 'sthir-static-v4'
+const SHELL_ASSETS = ['/', '/index.html', '/theme-init.js', '/favicon.png', '/icon-192.png', '/manifest.webmanifest']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
