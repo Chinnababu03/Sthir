@@ -42,6 +42,8 @@ export type SkyMode = 'auto' | 'sunrise' | 'midday' | 'dusk'
 
 export type AccentPalette = 'sage' | 'lavender' | 'peach'
 
+export type AppearanceMode = 'light' | 'dark' | 'auto'
+
 export type ThemeId =
   | 'pearl'
   | 'meadow'
@@ -98,11 +100,16 @@ export interface TrackerItem {
   completedDates: string[]
 }
 
+export type RecurrenceRule = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
+
 export interface ReminderItem {
   id: string
   title: string
   note?: string
   dueDate?: string // YYYY-MM-DD
+  recurrence?: RecurrenceRule
+  recurrenceEnd?: string // YYYY-MM-DD
+  skipDates?: string[]
   completed: boolean
 }
 
@@ -112,6 +119,9 @@ export interface CalendarEvent {
   title: string
   time?: string // 24h HH:mm
   category?: string
+  recurrence?: RecurrenceRule
+  recurrenceEnd?: string // YYYY-MM-DD
+  skipDates?: string[]
 }
 
 export interface ScheduleTemplate {
@@ -145,6 +155,12 @@ export interface SkinHairProduct {
   expiryDate?: string // YYYY-MM-DD
   openedDate?: string // YYYY-MM-DD
   paoMonths?: number // Period After Opening (e.g. 3, 6, 12, 24)
+  // Medicine & supplement schedule, dosing, and refill tracking
+  scheduleTime?: string // HH:mm
+  dosePerDay?: number
+  stockCount?: number
+  refillThreshold?: number
+  doseLog?: Record<string, number> // YYYY-MM-DD -> doses taken
 }
 
 export interface SkinHairState {
@@ -309,6 +325,7 @@ export interface UserSettings {
   skyMode: SkyMode
   accent: AccentPalette
   theme: ThemeId
+  appearance: AppearanceMode
   fontStyle: FontStyle
   surfaceStyle: SurfaceStyle
   vantaEffect: VantaEffectId

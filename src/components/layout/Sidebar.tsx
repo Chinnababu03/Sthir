@@ -9,6 +9,7 @@ import {
   IndianRupee,
   LogIn,
   LogOut,
+  Monitor,
   Moon,
   NotebookText,
   Plus,
@@ -19,17 +20,18 @@ import {
   Sun,
   X,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
+import { useToday } from '@/hooks/useToday'
 import { getExpiringAlerts } from '@/lib/expiry'
-import { calculateDayPillars, getLocalDateKey } from '@/lib/gamification'
+import { calculateDayPillars } from '@/lib/gamification'
+import { getRefillAlerts } from '@/lib/recurrence'
 import { prefetchRoute } from '@/lib/routePrefetch'
 import { routeHref } from '@/lib/router'
-import { getThemeDefinition } from '@/lib/themes'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/store/AuthContext'
 import { useSanctuary } from '@/store/SanctuaryContext'
-import type { RouteId } from '@/types'
+import type { AppearanceMode, RouteId } from '@/types'
 
 interface NavItem {
   id: RouteId
@@ -88,7 +90,7 @@ export function Sidebar({
 }: SidebarProps) {
   const { state, actions, meta } = useSanctuary()
   const { configured, user, signOut, leaveGuestMode } = useAuth()
-  const [todayKey] = useState(() => getLocalDateKey())
+  const todayKey = useToday()
   const todayPillars = useMemo(
     () => calculateDayPillars(state, todayKey).pillars,
     [state, todayKey],
@@ -97,20 +99,31 @@ export function Sidebar({
     const alerts = getExpiringAlerts(state, todayKey)
     const groceryAlerts = alerts.filter((a) => a.kind === 'grocery')
     const productAlerts = alerts.filter((a) => a.kind === 'product')
+    const refills = getRefillAlerts(state.skinHair.products)
     return {
       groceries: {
         count: groceryAlerts.length,
         hasExpired: groceryAlerts.some((a) => a.tone === 'expired'),
       },
       'skin-hair': {
-        count: productAlerts.length,
-        hasExpired: productAlerts.some((a) => a.tone === 'expired'),
+        count: productAlerts.length + refills.length,
+        hasExpired:
+          productAlerts.some((a) => a.tone === 'expired') || refills.some((r) => r.outOfStock),
       },
     }
   }, [state, todayKey])
 
   const isCompact = collapsed && !isDrawer
-  const isDark = getThemeDefinition(state.settings.theme).mode === 'dark'
+  const appearance = state.settings.appearance ?? 'auto'
+
+  function cycleAppearance() {
+    const order: AppearanceMode[] = ['light', 'dark', 'auto']
+    const next = order[(order.indexOf(appearance) + 1) % order.length] ?? 'auto'
+    actions.updateSettings({
+      appearance: next,
+      theme: next === 'dark' ? 'twilight' : 'pearl',
+    })
+  }
 
   function handleNav(id: RouteId) {
     onNavigate(id)
@@ -337,15 +350,18 @@ export function Sidebar({
 
           <button
             type="button"
-            onClick={() => actions.updateSettings({ theme: isDark ? 'pearl' : 'twilight' })}
-            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className={cn(
-              'flex shrink-0 items-center justify-center rounded-xl border border-cream-300/70 bg-cream-50/60 text-brown-600 transition-colors hover:bg-cream-200/70 hover:text-brown-700 cursor-pointer',
-              isCompact ? 'h-9 w-9' : 'h-9 w-9',
-            )}
+            onClick={cycleAppearance}
+            aria-label={`Appearance: ${appearance}. Tap to cycle Light, Dark, Auto`}
+            title={`Appearance: ${appearance} (click for Light / Dark / Auto)`}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cream-300/70 bg-cream-50/50 text-brown-600 transition-colors hover:bg-cream-200/70 hover:text-brown-700 cursor-pointer"
           >
-            {isDark ? <Sun size={15.5} /> : <Moon size={15.5} />}
+            {appearance === 'dark' ? (
+              <Moon size={15.5} />
+            ) : appearance === 'light' ? (
+              <Sun size={15.5} />
+            ) : (
+              <Monitor size={15.5} />
+            )}
           </button>
         </div>
 

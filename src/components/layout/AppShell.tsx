@@ -1,31 +1,45 @@
 import { UserButton } from '@clerk/react'
 import gsap from 'gsap'
 import { Menu, Pause, Play, Search, Settings, Timer } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
 import { ToastViewport } from '@/components/ui/toast'
-import { WeeklyReviewModal } from '@/components/widgets/WeeklyReviewModal'
 import { useDialogFocus } from '@/hooks/useDialogFocus'
-import { calculateDayPillars, getLocalDateKey } from '@/lib/gamification'
+import { useToday } from '@/hooks/useToday'
+import { calculateDayPillars } from '@/lib/gamification'
 import { prefersReducedMotion } from '@/lib/motion'
 import { maybeSendMorningDigest } from '@/lib/notifications'
 import { routeHref } from '@/lib/router'
 import { useAuth } from '@/store/AuthContext'
 import { FocusProvider, useFocus } from '@/store/FocusContext'
 import { useSanctuary } from '@/store/SanctuaryContext'
-import type { RouteId } from '@/types'
-import { CommandPalette } from './CommandPalette'
-import { CreateModal } from './CreateModal'
+import type { GrowthTab, NotebookTab, RouteId } from '@/types'
 import { LenisProvider, useLenisControl } from './LenisProvider'
 import { MobileNav } from './MobileNav'
 import { ScrollProgressBar } from './ScrollProgressBar'
-import { ShortcutsModal } from './ShortcutsModal'
 import { Sidebar } from './Sidebar'
-import { VantaBackdrop } from './VantaBackdrop'
+
+const CommandPalette = lazy(() =>
+  import('./CommandPalette').then((m) => ({ default: m.CommandPalette })),
+)
+const CreateModal = lazy(() =>
+  import('./CreateModal').then((m) => ({ default: m.CreateModal })),
+)
+const ShortcutsModal = lazy(() =>
+  import('./ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })),
+)
+const WeeklyReviewModal = lazy(() =>
+  import('@/components/widgets/WeeklyReviewModal').then((m) => ({ default: m.WeeklyReviewModal })),
+)
+const MonthlyReviewModal = lazy(() =>
+  import('@/components/widgets/MonthlyReviewModal').then((m) => ({
+    default: m.MonthlyReviewModal,
+  })),
+)
 
 interface AppShellProps {
   activeRoute: RouteId
-  onNavigate: (route: RouteId) => void
+  onNavigate: (route: RouteId, tab?: NotebookTab | GrowthTab) => void
   children: ReactNode
 }
 
@@ -50,9 +64,10 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
+  const [monthlyOpen, setMonthlyOpen] = useState(false)
   const drawerRef = useRef<HTMLDivElement | null>(null)
   const drawerPanelRef = useRef<HTMLDivElement | null>(null)
-  const [todayKey] = useState(() => getLocalDateKey())
+  const todayKey = useToday()
 
   useEffect(() => {
     maybeSendMorningDigest(state)
@@ -125,11 +140,7 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
 
   return (
     <div className="relative min-h-screen">
-      <VantaBackdrop
-        theme={state.settings.theme}
-        effect={state.settings.vantaEffect}
-        surfaceStyle={state.settings.surfaceStyle}
-      />
+      <div className="frost-backdrop" aria-hidden="true" />
       <div className="frost-grain" aria-hidden="true" />
       <ScrollProgressBar />
 
@@ -290,17 +301,31 @@ function AppShellInner({ activeRoute, onNavigate, children }: AppShellProps) {
         onNavigate={onNavigate}
         onOpenDrawer={() => setDrawerOpen(true)}
       />
-      <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        onNavigate={onNavigate}
-        onOpenCreate={() => setCreateOpen(true)}
-        onOpenShortcuts={() => setShortcutsOpen(true)}
-        onOpenReview={() => setReviewOpen(true)}
-      />
-      <WeeklyReviewModal open={reviewOpen} onClose={() => setReviewOpen(false)} />
-      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      <CreateModal open={createOpen} onClose={() => setCreateOpen(false)} />
+      <Suspense fallback={null}>
+        {paletteOpen ? (
+          <CommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            onNavigate={onNavigate}
+            onOpenCreate={() => setCreateOpen(true)}
+            onOpenShortcuts={() => setShortcutsOpen(true)}
+            onOpenReview={() => setReviewOpen(true)}
+            onOpenMonthlyReview={() => setMonthlyOpen(true)}
+          />
+        ) : null}
+        {reviewOpen ? (
+          <WeeklyReviewModal open={reviewOpen} onClose={() => setReviewOpen(false)} />
+        ) : null}
+        {monthlyOpen ? (
+          <MonthlyReviewModal open={monthlyOpen} onClose={() => setMonthlyOpen(false)} />
+        ) : null}
+        {shortcutsOpen ? (
+          <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+        ) : null}
+        {createOpen ? (
+          <CreateModal open={createOpen} onClose={() => setCreateOpen(false)} />
+        ) : null}
+      </Suspense>
       <ToastViewport />
     </div>
   )

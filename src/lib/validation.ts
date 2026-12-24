@@ -1,6 +1,7 @@
 import type {
   AccentPalette,
   ActivityEvent,
+  AppearanceMode,
   BookEntry,
   CalendarEvent,
   EnergyLevel,
@@ -19,6 +20,7 @@ import type {
   MoneyCategory,
   MoodOption,
   MoodRecord,
+  RecurrenceRule,
   RecurringBill,
   ReminderItem,
   RoutineStep,
@@ -90,11 +92,13 @@ const VALID_THEMES = new Set<ThemeId>([
   'twilight',
   'forest',
 ])
+const VALID_APPEARANCES = new Set<AppearanceMode>(['light', 'dark', 'auto'])
 const VALID_FONT_STYLES = new Set<FontStyle>(['studio', 'atelier', 'clean'])
 const VALID_SURFACES = new Set<SurfaceStyle>(['frost', 'paper'])
 const VALID_VANTA_EFFECTS = new Set<VantaEffectId>(['fog', 'clouds', 'waves', 'off'])
 const VALID_GROCERY_CATS = new Set<GroceryCategory>(GROCERY_CATEGORIES)
 const VALID_MONEY_CATS = new Set<MoneyCategory>(MONEY_CATEGORIES)
+const VALID_RECURRENCES = new Set<RecurrenceRule>(['none', 'daily', 'weekly', 'monthly', 'yearly'])
 const VALID_SOURCES = new Set<ActivityEvent['source']>([
   'habit',
   'hydration',
@@ -359,6 +363,14 @@ export function validateSanctuaryState(
             typeof r.dueDate === 'string' && ISO_DATE_RE.test(r.dueDate)
               ? r.dueDate
               : undefined,
+          recurrence: VALID_RECURRENCES.has(r.recurrence as RecurrenceRule)
+            ? (r.recurrence as RecurrenceRule)
+            : undefined,
+          recurrenceEnd:
+            typeof r.recurrenceEnd === 'string' && ISO_DATE_RE.test(r.recurrenceEnd)
+              ? r.recurrenceEnd
+              : undefined,
+          skipDates: Array.isArray(r.skipDates) ? safeDateList(r.skipDates, 120) : undefined,
           completed: Boolean(r.completed),
         }))
     : fallback.reminders
@@ -374,6 +386,14 @@ export function validateSanctuaryState(
           time:
             typeof ev.time === 'string' && TIME_24H_RE.test(ev.time) ? ev.time : undefined,
           category: safeOptionalString(ev.category, 40),
+          recurrence: VALID_RECURRENCES.has(ev.recurrence as RecurrenceRule)
+            ? (ev.recurrence as RecurrenceRule)
+            : undefined,
+          recurrenceEnd:
+            typeof ev.recurrenceEnd === 'string' && ISO_DATE_RE.test(ev.recurrenceEnd)
+              ? ev.recurrenceEnd
+              : undefined,
+          skipDates: Array.isArray(ev.skipDates) ? safeDateList(ev.skipDates, 120) : undefined,
         }))
     : fallback.calendarEvents
 
@@ -429,6 +449,23 @@ export function validateSanctuaryState(
               typeof p.paoMonths === 'number' && Number.isFinite(p.paoMonths)
                 ? safeInt(p.paoMonths, 6, 1, 60)
                 : undefined,
+            scheduleTime:
+              typeof p.scheduleTime === 'string' && TIME_24H_RE.test(p.scheduleTime)
+                ? p.scheduleTime
+                : undefined,
+            dosePerDay:
+              typeof p.dosePerDay === 'number' && Number.isFinite(p.dosePerDay)
+                ? safeInt(p.dosePerDay, 1, 1, 12)
+                : undefined,
+            stockCount:
+              typeof p.stockCount === 'number' && Number.isFinite(p.stockCount)
+                ? safeInt(p.stockCount, 0, 0, 1000)
+                : undefined,
+            refillThreshold:
+              typeof p.refillThreshold === 'number' && Number.isFinite(p.refillThreshold)
+                ? safeInt(p.refillThreshold, 5, 1, 200)
+                : undefined,
+            doseLog: isRecord(p.doseLog) ? safeDateRecordNumber(p.doseLog, 365, 24) : undefined,
           }))
       : fallback.skinHair.products
 
@@ -685,6 +722,13 @@ export function validateSanctuaryState(
         theme: VALID_THEMES.has(rawSettings.theme as ThemeId)
           ? (rawSettings.theme as ThemeId)
           : fallback.settings.theme,
+        appearance: VALID_APPEARANCES.has(rawSettings.appearance as AppearanceMode)
+          ? (rawSettings.appearance as AppearanceMode)
+          : rawSettings.theme === 'twilight' || rawSettings.theme === 'forest'
+            ? 'dark'
+            : rawSettings.theme === 'pearl'
+              ? 'light'
+              : fallback.settings.appearance,
         fontStyle:
           rawSettings.fontStyle === 'editorial'
             ? 'studio'

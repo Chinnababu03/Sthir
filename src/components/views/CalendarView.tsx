@@ -1,9 +1,11 @@
-import { CalendarCheck, ChevronLeft, ChevronRight, Download, Plus, Trash2, Upload } from 'lucide-react'
+import { CalendarCheck, ChevronLeft, ChevronRight, Download, Plus, Repeat, Trash2, Upload } from 'lucide-react'
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
+import { useToday } from '@/hooks/useToday'
 import { exportEventsToIcs, parseIcsEvents } from '@/lib/ics'
+import { expandEventsForMonth } from '@/lib/recurrence'
 import {
   formatFullDate,
   formatMonthYear,
@@ -16,6 +18,7 @@ import {
 } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useSanctuary } from '@/store/SanctuaryContext'
+import type { RecurrenceRule } from '@/types'
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -23,14 +26,13 @@ export function CalendarView() {
   const { state, actions } = useSanctuary()
   const rootRef = useRef<HTMLDivElement | null>(null)
   useRouteMotion(rootRef)
-  const [today] = useState(() => new Date())
-  const todayKey = toDateKey(today)
-
-  const [viewYear, setViewYear] = useState(today.getFullYear())
-  const [viewMonth, setViewMonth] = useState(today.getMonth())
+  const todayKey = useToday()
+  const [viewYear, setViewYear] = useState(() => Number(todayKey.slice(0, 4)))
+  const [viewMonth, setViewMonth] = useState(() => Number(todayKey.slice(5, 7)) - 1)
   const [selectedDate, setSelectedDate] = useState(todayKey)
   const [evTitle, setEvTitle] = useState('')
   const [evTime, setEvTime] = useState('')
+  const [evRecurrence, setEvRecurrence] = useState<RecurrenceRule>('none')
   const icsInputRef = useRef<HTMLInputElement | null>(null)
 
   function handleExportIcs() {
@@ -72,13 +74,8 @@ export function CalendarView() {
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ]
 
-  const monthEvents = state.calendarEvents
-    .filter((ev) => ev.date.startsWith(monthPrefix))
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''))
-
-  const selectedEvents = state.calendarEvents
-    .filter((ev) => ev.date === selectedDate)
-    .sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))
+  const monthEvents = expandEventsForMonth(state.calendarEvents, viewYear, viewMonth)
+  const selectedEvents = monthEvents.filter((ev) => ev.date === selectedDate)
 
   const selectedMood = state.moodHistory.find((m) => m.date === selectedDate)?.mood
   const selectedJournals = state.journal.filter((j) => j.date === selectedDate)
@@ -91,8 +88,8 @@ export function CalendarView() {
   }
 
   function jumpToday() {
-    setViewYear(today.getFullYear())
-    setViewMonth(today.getMonth())
+    setViewYear(Number(todayKey.slice(0, 4)))
+    setViewMonth(Number(todayKey.slice(5, 7)) - 1)
     setSelectedDate(todayKey)
   }
 
@@ -103,9 +100,11 @@ export function CalendarView() {
       date: selectedDate,
       title: evTitle,
       time: evTime || undefined,
+      recurrence: evRecurrence,
     })
     setEvTitle('')
     setEvTime('')
+    setEvRecurrence('none')
   }
 
   return (
@@ -194,7 +193,7 @@ export function CalendarView() {
               const dateKey = toDateKey(new Date(viewYear, viewMonth, day))
               const isToday = dateKey === todayKey
               const isSelected = dateKey === selectedDate
-              const dayEvents = state.calendarEvents.filter((ev) => ev.date === dateKey)
+              const dayEvents = monthEvents.filter((ev) => ev.date === dateKey)
               const hasJournal = state.journal.some((j) => j.date === dateKey)
               const hasMood = state.moodHistory.some((m) => m.date === dateKey)
 
@@ -240,10 +239,13 @@ export function CalendarView() {
                   <div className="w-full space-y-0.5">
                     {dayEvents.slice(0, 2).map((ev) => (
                       <span
-                        key={ev.id}
-                        className="hidden truncate rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-deep)] sm:block"
+                        key={ev.instanceKey}
+                        className="hidden items-center gap-1 truncate rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-deep)] sm:flex"
                       >
-                        {ev.title}
+                        {ev.recurrence && ev.recurrence !== 'none' ? (
+                          <Repeat size={9} className="shrink-0 opacity-80" />
+                        ) : null}
+                        <span className="truncate">{ev.title}</span>
                       </span>
                     ))}
                     {dayEvents.length > 0 ? (
@@ -293,16 +295,17 @@ export function CalendarView() {
               ) : (
                 selectedEvents.map((ev) => (
                   <div
-                    key={ev.id}
+                    key={ev.instanceKey}
                     className="group flex items-center justify-between gap-2 rounded-xl border border-cream-300/55 bg-cream-50/55 px-3 py-2.5"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-brown-700">{ev.title}</p>
-                      {ev.time ? (
-                        <p className="font-metric text-[11px] text-[var(--ink-muted)]">
-                          {formatTime12h(ev.time)}
-                        </p>
-                      ) : null}
+                      <p className="font-metric text-[11px] text-[var(--ink-muted)]">
+                        {ev.time ? formatTime12h(ev.time) : 'All day'}
+                        {ev.recurrence && ev.recurrence !== 'none'
+                          ? ` · Repeats ${ev.recurrence}`
+                          : ''}
+                      </p>
                     </div>
                     <button
                       type="button"
@@ -326,18 +329,30 @@ export function CalendarView() {
                 maxLength={120}
                 className="h-10 w-full rounded-xl border border-cream-300/80 bg-cream-50/75 px-3.5 text-sm text-brown-700"
               />
-              <div className="flex gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <input
                   type="time"
                   value={evTime}
                   onChange={(e) => setEvTime(e.target.value)}
                   aria-label="Event time"
-                  className="h-10 flex-1 rounded-xl border border-cream-300/80 bg-cream-50/75 px-3 text-xs text-brown-700"
+                  className="h-10 rounded-xl border border-cream-300/80 bg-cream-50/75 px-3 text-xs text-brown-700"
                 />
-                <Button type="submit" size="sm" className="h-10 rounded-xl px-4">
-                  <Plus size={14} /> Add
-                </Button>
+                <select
+                  value={evRecurrence}
+                  onChange={(e) => setEvRecurrence(e.target.value as RecurrenceRule)}
+                  aria-label="Event repeat"
+                  className="h-10 rounded-xl border border-cream-300/80 bg-cream-50/75 px-2.5 text-xs text-brown-700"
+                >
+                  <option value="none">One-time</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly (bills)</option>
+                  <option value="yearly">Yearly (birthday)</option>
+                </select>
               </div>
+              <Button type="submit" size="sm" className="h-10 w-full rounded-xl px-4">
+                <Plus size={14} /> Add event
+              </Button>
             </form>
           </Card>
 
@@ -351,7 +366,7 @@ export function CalendarView() {
               <div className="space-y-2">
                 {monthEvents.slice(0, 6).map((ev) => (
                   <button
-                    key={ev.id}
+                    key={ev.instanceKey}
                     type="button"
                     onClick={() => setSelectedDate(ev.date)}
                     className="flex w-full items-center justify-between gap-2 rounded-xl border border-cream-300/50 bg-cream-50/45 px-3 py-2 text-left transition-colors hover:bg-cream-50/80 cursor-pointer"

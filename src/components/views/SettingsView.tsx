@@ -22,6 +22,7 @@ import { pullSnapshotFromCloud } from '@/lib/cloudSync'
 import { formatFullDate, formatTime12h } from '@/lib/format'
 import { getLocalDateKey } from '@/lib/gamification'
 import { isNotificationSupported, requestDigestPermission } from '@/lib/notifications'
+import { isWebPushConfigured, subscribeToWebPush } from '@/lib/push'
 import { SANCTUARY_DB_SCHEMA } from '@/lib/supabase'
 import { MAX_IMPORT_BYTES } from '@/lib/validation'
 import { useAuth } from '@/store/AuthContext'
@@ -299,7 +300,7 @@ export function SettingsView() {
                 actions.updateSettings({ digestEnabled: false })
                 return
               }
-              void requestDigestPermission().then((granted) => {
+              void requestDigestPermission().then(async (granted) => {
                 actions.updateSettings({ digestEnabled: granted })
                 if (!granted) {
                   actions.notify(
@@ -307,11 +308,22 @@ export function SettingsView() {
                     'Enable browser notifications for Sthir in site settings to receive morning digests.',
                     'neutral',
                   )
+                  return
+                }
+                if (user?.id && isWebPushConfigured()) {
+                  const pushRes = await subscribeToWebPush(user.id)
+                  if (!pushRes.ok) {
+                    actions.notify('Background push unavailable', pushRes.error ?? 'In-app digest stays active.', 'neutral')
+                  }
                 }
               })
             }}
-            label="Morning digest alert"
-            description="At most one gentle browser alert per day for expiring items and due reminders."
+            label="Morning digest & push alert"
+            description={
+              isWebPushConfigured()
+                ? 'Subscribes this device for background Web Push alerts.'
+                : 'Runs once daily while Sthir is open. Set VITE_VAPID_PUBLIC_KEY + server sender for closed-tab push.'
+            }
           />
 
           <LiquidSwitch

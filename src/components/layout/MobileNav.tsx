@@ -1,7 +1,7 @@
 import { Calendar, Droplets, Home, IndianRupee, Menu } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
+import { useToday } from '@/hooks/useToday'
 import { getExpiringAlerts } from '@/lib/expiry'
-import { getLocalDateKey } from '@/lib/gamification'
 import { prefetchRoute } from '@/lib/routePrefetch'
 import { routeHref } from '@/lib/router'
 import { cn } from '@/lib/utils'
@@ -23,7 +23,7 @@ interface MobileNavProps {
 
 export function MobileNav({ activeRoute, onNavigate, onOpenDrawer }: MobileNavProps) {
   const { state } = useSanctuary()
-  const [todayKey] = useState(() => getLocalDateKey())
+  const todayKey = useToday()
   const alerts = useMemo(() => getExpiringAlerts(state, todayKey), [state, todayKey])
   const productAlerts = alerts.filter((a) => a.kind === 'product')
   const groceryAlerts = alerts.filter((a) => a.kind === 'grocery')

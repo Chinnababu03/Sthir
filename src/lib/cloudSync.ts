@@ -62,6 +62,52 @@ export async function pushSnapshotToCloud(
   if (!client) return { ok: false, error: 'Database is not configured.' }
   if (!userId) return { ok: false, error: 'Sign in first to sync to the cloud.' }
 
+  const profileRes = await ensureProfile(userId, state)
+  if (!profileRes.ok) return { ok: false, error: profileRes.error }
+
+  // Prefer atomic server-side compare-and-swap RPC when migration 20261224180000 is applied
+  if (options?.expectedUpdatedAt !== undefined || options?.force) {
+    const { data: rpcData, error: rpcErr } = await client.rpc('upsert_snapshot_if_match', {
+      p_schema_version: SCHEMA_VERSION,
+      p_state: state,
+      p_expected_updated_at: options?.expectedUpdatedAt ?? null,
+      p_force: Boolean(options?.force),
+    })
+
+    if (!rpcErr && rpcData && typeof rpcData === 'object') {
+      const rec = rpcData as Record<string, unknown>
+      if (rec.ok === true && typeof rec.updated_at === 'string') {
+        return { ok: true, data: rec.updated_at }
+      }
+      if (rec.newer_schema === true) {
+        return {
+          ok: false,
+          newerSchema: true,
+          serverUpdatedAt:
+            typeof rec.server_updated_at === 'string' ? rec.server_updated_at : undefined,
+          error: 'A newer version of Sthir saved your cloud data. Refresh before syncing.',
+        }
+      }
+      if (rec.conflict === true) {
+        return {
+          ok: false,
+          conflict: true,
+          serverUpdatedAt:
+            typeof rec.server_updated_at === 'string' ? rec.server_updated_at : undefined,
+          error: 'Another device updated your cloud data. Choose whether to pull or overwrite.',
+        }
+      }
+    }
+    // If RPC does not exist yet (PGRST202 / 42883), fall through cleanly to client check
+    if (rpcErr && rpcErr.code !== 'PGRST202' && rpcErr.code !== '42883') {
+      if (import.meta.env.DEV) console.warn('[Sthir Sync:rpc]', rpcErr.code, rpcErr.message)
+      return {
+        ok: false,
+        error: 'Offline or unable to reach cloud. Changes remain saved on this device.',
+      }
+    }
+  }
+
   if (!options?.force && options?.expectedUpdatedAt !== undefined) {
     const { data: head, error: headErr } = await client
       .from('sanctuary_snapshots')
@@ -95,9 +141,6 @@ export async function pushSnapshotToCloud(
       }
     }
   }
-
-  const profileRes = await ensureProfile(userId, state)
-  if (!profileRes.ok) return { ok: false, error: profileRes.error }
 
   const nextUpdatedAt = new Date().toISOString()
   const { data, error } = await client

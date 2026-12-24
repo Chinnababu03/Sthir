@@ -174,6 +174,30 @@ export interface Database {
         }
         Relationships: []
       }
+      push_subscriptions: {
+        Row: {
+          id: string
+          user_id: string
+          endpoint: string
+          p256dh: string
+          auth: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          endpoint: string
+          p256dh: string
+          auth: string
+        }
+        Update: {
+          endpoint?: string
+          p256dh?: string
+          auth?: string
+        }
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: {
@@ -183,6 +207,15 @@ export interface Database {
       }
       auto_link_finora_by_email: {
         Args: Record<string, never>
+        Returns: unknown
+      }
+      upsert_snapshot_if_match: {
+        Args: {
+          p_schema_version: number
+          p_state: unknown
+          p_expected_updated_at: string | null
+          p_force: boolean
+        }
         Returns: unknown
       }
     }

@@ -21,6 +21,7 @@ import {
   type LevelInfo,
 } from '@/lib/gamification'
 import { playGentleChime } from '@/lib/sound'
+import { nextOccurrenceDate } from '@/lib/recurrence'
 import { createLocalStorageAdapter, STORAGE_KEY } from '@/lib/storage'
 import { getThemeDefinition } from '@/lib/themes'
 import {
@@ -50,6 +51,7 @@ import type {
   LifeRule,
   MoneyCategory,
   MoodOption,
+  RecurrenceRule,
   RecurringBill,
   ReminderItem,
   RoutineStep,
@@ -155,12 +157,23 @@ export interface SanctuaryActions {
   removeHabit: (id: string) => void
 
   // Reminders
-  addReminder: (input: { title: string; note?: string; dueDate?: string }) => void
+  addReminder: (input: {
+    title: string
+    note?: string
+    dueDate?: string
+    recurrence?: RecurrenceRule
+  }) => void
   toggleReminder: (id: string) => void
   removeReminder: (id: string) => void
 
   // Calendar events
-  addCalendarEvent: (input: { date: string; title: string; time?: string; category?: string }) => void
+  addCalendarEvent: (input: {
+    date: string
+    title: string
+    time?: string
+    category?: string
+    recurrence?: RecurrenceRule
+  }) => void
   removeCalendarEvent: (id: string) => void
 
   // Day focus subtitle
@@ -198,7 +211,13 @@ export interface SanctuaryActions {
     expiryDate?: string
     openedDate?: string
     paoMonths?: number
+    scheduleTime?: string
+    dosePerDay?: number
+    stockCount?: number
+    refillThreshold?: number
   }) => void
+  logProductDose: (id: string, dateKey: string) => void
+  restockProduct: (id: string, quantity: number) => void
   removeSkinHairProduct: (id: string) => void
 
   // Money (₹ INR)
@@ -495,34 +514,47 @@ export function SanctuaryProvider({
     return () => clearTimeout(timer)
   }, [state, userId, performPush])
 
-  // Sync theme, font style, surface finish, sky mode, and browser theme-color
+  // Sync appearance (Light / Dark / Auto system), surface, sky mode, and browser theme-color
   useEffect(() => {
     const root = document.documentElement
-    const themeDef = getThemeDefinition(state.settings.theme)
-    root.setAttribute('data-theme', themeDef.id)
-    root.setAttribute('data-accent', state.settings.accent)
-    root.setAttribute('data-font', state.settings.fontStyle)
-    root.setAttribute('data-surface', state.settings.surfaceStyle)
-    const { palette } = resolveTimeContext(
-      state.settings.skyMode === 'auto' && themeDef.mode === 'dark'
-        ? 'dusk'
-        : state.settings.skyMode,
-    )
-    root.setAttribute('data-sky', palette)
-    const metaTheme = document.querySelector('meta[name="theme-color"]')
-    if (metaTheme) metaTheme.setAttribute('content', themeDef.metaThemeColor)
+    const media =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null
 
-    // Lazy-load Cormorant Garamond only when Atelier font pairing is active
-    if (state.settings.fontStyle === 'atelier' && !document.getElementById('sthir-font-atelier')) {
-      const link = document.createElement('link')
-      link.id = 'sthir-font-atelier'
-      link.rel = 'stylesheet'
-      link.href =
-        'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&display=swap'
-      document.head.appendChild(link)
+    const applyAppearance = () => {
+      const appearance = state.settings.appearance ?? 'auto'
+      const resolvedId =
+        appearance === 'dark'
+          ? 'twilight'
+          : appearance === 'light'
+            ? 'pearl'
+            : media?.matches
+              ? 'twilight'
+              : 'pearl'
+      const themeDef = getThemeDefinition(resolvedId)
+      root.setAttribute('data-theme', themeDef.id)
+      root.setAttribute('data-accent', state.settings.accent)
+      root.setAttribute('data-font', state.settings.fontStyle)
+      root.setAttribute('data-surface', state.settings.surfaceStyle)
+      const { palette } = resolveTimeContext(
+        state.settings.skyMode === 'auto' && themeDef.mode === 'dark'
+          ? 'dusk'
+          : state.settings.skyMode,
+      )
+      root.setAttribute('data-sky', palette)
+      const metaTheme = document.querySelector('meta[name="theme-color"]')
+      if (metaTheme) metaTheme.setAttribute('content', themeDef.metaThemeColor)
+    }
+
+    applyAppearance()
+    media?.addEventListener('change', applyAppearance)
+    return () => {
+      media?.removeEventListener('change', applyAppearance)
     }
   }, [
     state.settings.accent,
+    state.settings.appearance,
     state.settings.fontStyle,
     state.settings.skyMode,
     state.settings.surfaceStyle,
@@ -896,7 +928,7 @@ export function SanctuaryProvider({
       },
 
       // Reminders
-      addReminder({ title, note, dueDate }) {
+      addReminder({ title, note, dueDate, recurrence }) {
         const clean = title.trim().slice(0, 120)
         if (!clean) return
         markEdit()
@@ -905,6 +937,7 @@ export function SanctuaryProvider({
           title: clean,
           note: note?.trim().slice(0, 200) || undefined,
           dueDate: dueDate?.trim() || undefined,
+          recurrence: recurrence && recurrence !== 'none' ? recurrence : undefined,
           completed: false,
         }
         setState((prev) => ({
@@ -915,12 +948,32 @@ export function SanctuaryProvider({
 
       toggleReminder(id) {
         markEdit()
-        setState((prev) => ({
-          ...prev,
-          reminders: prev.reminders.map((r) =>
-            r.id === id ? { ...r, completed: !r.completed } : r,
-          ),
-        }))
+        setState((prev) => {
+          const target = prev.reminders.find((r) => r.id === id)
+          if (!target) return prev
+          const rule = target.recurrence ?? 'none'
+          if (!target.completed && rule !== 'none') {
+            const baseDate = target.dueDate ?? prev.lastActiveDate
+            const nextDate = nextOccurrenceDate(baseDate, rule)
+            if (nextDate) {
+              queueMicrotask(() =>
+                notify('Reminder rescheduled', `Next "${target.title}" set for ${nextDate}.`, 'sage'),
+              )
+              return {
+                ...prev,
+                reminders: prev.reminders.map((r) =>
+                  r.id === id ? { ...r, dueDate: nextDate, completed: false } : r,
+                ),
+              }
+            }
+          }
+          return {
+            ...prev,
+            reminders: prev.reminders.map((r) =>
+              r.id === id ? { ...r, completed: !r.completed } : r,
+            ),
+          }
+        })
       },
 
       removeReminder(id) {
@@ -932,7 +985,7 @@ export function SanctuaryProvider({
       },
 
       // Calendar events
-      addCalendarEvent({ date, title, time, category }) {
+      addCalendarEvent({ date, title, time, category, recurrence }) {
         const clean = title.trim().slice(0, 120)
         if (!clean) return
         markEdit()
@@ -942,6 +995,7 @@ export function SanctuaryProvider({
           title: clean,
           time: time && /^\d{2}:\d{2}$/.test(time) ? time : undefined,
           category: category?.trim().slice(0, 40) || undefined,
+          recurrence: recurrence && recurrence !== 'none' ? recurrence : undefined,
         }
         setState((prev) => ({
           ...prev,
@@ -1177,7 +1231,18 @@ export function SanctuaryProvider({
         }))
       },
 
-      addSkinHairProduct({ name, category, note, expiryDate, openedDate, paoMonths }) {
+      addSkinHairProduct({
+        name,
+        category,
+        note,
+        expiryDate,
+        openedDate,
+        paoMonths,
+        scheduleTime,
+        dosePerDay,
+        stockCount,
+        refillThreshold,
+      }) {
         const clean = name.trim().slice(0, 80)
         if (!clean) return
         markEdit()
@@ -1197,6 +1262,23 @@ export function SanctuaryProvider({
           expiryDate: safeExpiry,
           openedDate: safeOpened,
           paoMonths: safePao,
+          scheduleTime:
+            scheduleTime && /^\d{2}:\d{2}$/.test(scheduleTime) ? scheduleTime : undefined,
+          dosePerDay:
+            typeof dosePerDay === 'number' && Number.isFinite(dosePerDay) && dosePerDay > 0
+              ? Math.min(12, Math.round(dosePerDay))
+              : undefined,
+          stockCount:
+            typeof stockCount === 'number' && Number.isFinite(stockCount) && stockCount >= 0
+              ? Math.min(1000, Math.round(stockCount))
+              : undefined,
+          refillThreshold:
+            typeof refillThreshold === 'number' &&
+            Number.isFinite(refillThreshold) &&
+            refillThreshold > 0
+              ? Math.min(200, Math.round(refillThreshold))
+              : undefined,
+          doseLog: {},
         }
         setState((prev) => ({
           ...prev,
@@ -1205,6 +1287,55 @@ export function SanctuaryProvider({
             products: [...prev.skinHair.products, prod].slice(0, 200),
           },
         }))
+      },
+
+      logProductDose(id, dateKey) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return
+        markEdit()
+        setState((prev) => ({
+          ...prev,
+          skinHair: {
+            ...prev.skinHair,
+            products: prev.skinHair.products.map((p) => {
+              if (p.id !== id) return p
+              const log = { ...(p.doseLog ?? {}) }
+              log[dateKey] = Math.min(24, (log[dateKey] ?? 0) + 1)
+              const nextStock =
+                typeof p.stockCount === 'number' ? Math.max(0, p.stockCount - 1) : undefined
+              if (
+                typeof nextStock === 'number' &&
+                nextStock <= (p.refillThreshold ?? 5)
+              ) {
+                queueMicrotask(() =>
+                  notify(
+                    nextStock === 0 ? 'Out of stock' : 'Refill soon',
+                    `${p.name}: ${nextStock} left.`,
+                    'peach',
+                  ),
+                )
+              }
+              return { ...p, doseLog: log, stockCount: nextStock }
+            }),
+          },
+        }))
+      },
+
+      restockProduct(id, quantity) {
+        if (!Number.isFinite(quantity) || quantity <= 0) return
+        markEdit()
+        const add = Math.min(500, Math.round(quantity))
+        setState((prev) => ({
+          ...prev,
+          skinHair: {
+            ...prev.skinHair,
+            products: prev.skinHair.products.map((p) =>
+              p.id === id
+                ? { ...p, stockCount: Math.min(1000, (p.stockCount ?? 0) + add) }
+                : p,
+            ),
+          },
+        }))
+        notify('Stock updated', `Added ${add} units.`, 'sage')
       },
 
       removeSkinHairProduct(id) {
@@ -1697,6 +1828,13 @@ export function SanctuaryProvider({
           if (!validated) {
             return { ok: false, error: 'This file does not look like a valid Sthir backup.' }
           }
+          // Preserve a second local safety slot before replacing state
+          try {
+            const slotKey = userId ? `sanctuary:last_good:${userId}` : 'sanctuary:last_good:guest'
+            window.localStorage.setItem(slotKey, JSON.stringify(stateRef.current))
+          } catch {
+            // Ignore quota errors on secondary slot
+          }
           markEdit()
           setState(rolloverIfNewDay(validated))
           notify('Backup restored', 'Your Sthir data has been loaded safely.', 'sage')
@@ -1709,6 +1847,12 @@ export function SanctuaryProvider({
       applyCloudState(nextState, updatedAt) {
         const validated = validateSanctuaryState(nextState, createEmptyState())
         if (!validated) return
+        try {
+          const slotKey = userId ? `sanctuary:last_good:${userId}` : 'sanctuary:last_good:guest'
+          window.localStorage.setItem(slotKey, JSON.stringify(stateRef.current))
+        } catch {
+          // Ignore quota errors on secondary slot
+        }
         if (updatedAt) serverUpdatedAtRef.current = updatedAt
         hasLocalEditsRef.current = false
         setDirtyFlag(false)

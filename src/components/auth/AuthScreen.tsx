@@ -3,7 +3,6 @@ import gsap from 'gsap'
 import { ArrowLeft, ArrowRight, Loader2, Mail, ShieldCheck } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
-import { VantaBackdrop } from '@/components/layout/VantaBackdrop'
 import { SegmentedPill } from '@/components/ui/segmented-pill'
 import type { PillarStatus } from '@/lib/gamification'
 import { prefersReducedMotion } from '@/lib/motion'
@@ -316,7 +315,7 @@ export function AuthScreen() {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center p-4 sm:p-6 lg:p-10">
-      <VantaBackdrop theme="pearl" effect="fog" surfaceStyle="frost" />
+      <div className="frost-backdrop" aria-hidden="true" />
       <div className="frost-grain" aria-hidden="true" />
 
       <div

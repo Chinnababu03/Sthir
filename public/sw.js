@@ -1,5 +1,6 @@
-// Sthir Offline-First Service Worker — never caches Clerk/Supabase API traffic.
-const CACHE_NAME = 'sthir-static-v1'
+// Sthir Offline-First Service Worker + Web Push listener.
+// Never caches Clerk/Supabase API traffic.
+const CACHE_NAME = 'sthir-static-v2'
 const SHELL_ASSETS = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest']
 
 self.addEventListener('install', (event) => {
@@ -24,7 +25,6 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return
 
   const url = new URL(req.url)
-  // Only cache same-origin requests; never intercept auth, Supabase, or third-party hosts
   if (url.origin !== self.location.origin) return
 
   if (req.mode === 'navigate') {
@@ -50,6 +50,40 @@ self.addEventListener('fetch', (event) => {
         }
         return res
       })
+    }),
+  )
+})
+
+// Background Web Push handler (shows notification even when the Sthir tab is closed)
+self.addEventListener('push', (event) => {
+  let payload = { title: 'Sthir', body: 'Check today’s gentle rhythm.' }
+  try {
+    if (event.data) {
+      const parsed = event.data.json()
+      if (parsed && typeof parsed.title === 'string') payload.title = parsed.title.slice(0, 80)
+      if (parsed && typeof parsed.body === 'string') payload.body = parsed.body.slice(0, 200)
+    }
+  } catch {
+    if (event.data) payload.body = event.data.text().slice(0, 200)
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/favicon.svg',
+      badge: '/favicon.svg',
+      tag: 'sthir-push',
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) return client.focus()
+      }
+      return self.clients.openWindow('/')
     }),
   )
 })

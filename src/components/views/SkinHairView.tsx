@@ -5,9 +5,10 @@ import { Card } from '@/components/ui/card'
 import { Modal } from '@/components/ui/modal'
 import { SegmentedPill } from '@/components/ui/segmented-pill'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
+import { useToday } from '@/hooks/useToday'
 import { getExpiryStatus, PRODUCT_EXPIRY_WARN_DAYS, resolveProductExpiry } from '@/lib/expiry'
-import { formatFullDate, getMondayWeekdayIndex, getWeekRange } from '@/lib/format'
-import { getLocalDateKey } from '@/lib/gamification'
+import { formatFullDate, getMondayWeekdayIndex, getWeekRange, parseIsoDateSafe } from '@/lib/format'
+import { getRefillEtaDays } from '@/lib/recurrence'
 import { cn } from '@/lib/utils'
 import { useSanctuary, type RoutineGroup } from '@/store/SanctuaryContext'
 import type { WeekdayIndex } from '@/types'
@@ -26,9 +27,9 @@ export function SkinHairView() {
   const rootRef = useRef<HTMLDivElement | null>(null)
   useRouteMotion(rootRef)
   const [subTab, setSubTab] = useState<'routine' | 'products'>('routine')
-  const [today] = useState(() => new Date())
+  const todayKey = useToday()
   const [selectedWeekday, setSelectedWeekday] = useState<WeekdayIndex>(() =>
-    getMondayWeekdayIndex(today),
+    getMondayWeekdayIndex(parseIsoDateSafe(todayKey) ?? new Date()),
   )
   const [renaming, setRenaming] = useState(false)
   const [labelDraft, setLabelDraft] = useState('')
@@ -43,8 +44,11 @@ export function SkinHairView() {
   const [prodExpiry, setProdExpiry] = useState('')
   const [prodOpened, setProdOpened] = useState('')
   const [prodPao, setProdPao] = useState('')
+  const [prodTime, setProdTime] = useState('')
+  const [prodDose, setProdDose] = useState('1')
+  const [prodStock, setProdStock] = useState('')
+  const [prodRefillAt, setProdRefillAt] = useState('5')
 
-  const todayKey = getLocalDateKey(today)
   const week = getWeekRange(todayKey)
   const selectedDateKey = week.days[selectedWeekday] ?? todayKey
 
@@ -84,6 +88,7 @@ export function SkinHairView() {
   function handleAddProduct(e: FormEvent) {
     e.preventDefault()
     if (!prodName.trim()) return
+    const isMed = prodCat === 'Medicine' || prodCat === 'Supplement'
     actions.addSkinHairProduct({
       name: prodName,
       category: prodCat,
@@ -91,12 +96,20 @@ export function SkinHairView() {
       expiryDate: prodExpiry || undefined,
       openedDate: prodOpened || undefined,
       paoMonths: prodPao ? Number(prodPao) : undefined,
+      scheduleTime: isMed && prodTime ? prodTime : undefined,
+      dosePerDay: isMed && prodDose ? Number(prodDose) : undefined,
+      stockCount: isMed && prodStock !== '' ? Number(prodStock) : undefined,
+      refillThreshold: isMed && prodRefillAt ? Number(prodRefillAt) : undefined,
     })
     setProdName('')
     setProdNote('')
     setProdExpiry('')
     setProdOpened('')
     setProdPao('')
+    setProdTime('')
+    setProdDose('1')
+    setProdStock('')
+    setProdRefillAt('5')
   }
 
   return (
@@ -353,6 +366,49 @@ export function SkinHairView() {
                           {prod.note ? (
                             <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{prod.note}</p>
                           ) : null}
+                          {prod.category === 'Medicine' || prod.category === 'Supplement' ? (
+                            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                              {typeof prod.stockCount === 'number' ? (
+                                <span
+                                  className={cn(
+                                    'font-metric rounded-full px-2 py-0.5 text-[10px] font-medium',
+                                    prod.stockCount <= 0
+                                      ? 'status-danger'
+                                      : prod.stockCount <= (prod.refillThreshold ?? 5)
+                                        ? 'status-warn'
+                                        : 'bg-cream-200/80 text-[var(--ink-muted)]',
+                                  )}
+                                >
+                                  {prod.stockCount <= 0
+                                    ? 'Out of stock'
+                                    : (() => {
+                                        const eta = getRefillEtaDays(prod.stockCount, prod.dosePerDay)
+                                        return eta !== null && eta > 0
+                                          ? `${prod.stockCount} left (~${eta}d)`
+                                          : `${prod.stockCount} left`
+                                      })()}
+                                </span>
+                              ) : null}
+                              <button
+                                type="button"
+                                onClick={() => actions.logProductDose(prod.id, todayKey)}
+                                className="font-metric rounded-lg bg-[var(--accent-soft)] px-2.5 py-1 text-[10.5px] font-medium text-[var(--accent-deep)] hover:opacity-85 cursor-pointer"
+                              >
+                                Log dose ({prod.doseLog?.[todayKey] ?? 0}
+                                {prod.dosePerDay ? `/${prod.dosePerDay}` : ''})
+                              </button>
+                              {typeof prod.stockCount === 'number' &&
+                              prod.stockCount <= (prod.refillThreshold ?? 5) ? (
+                                <button
+                                  type="button"
+                                  onClick={() => actions.restockProduct(prod.id, 30)}
+                                  className="rounded-lg border border-cream-300 bg-cream-50/70 px-2 py-1 text-[10.5px] font-medium text-brown-700 hover:bg-cream-200 cursor-pointer"
+                                >
+                                  +30 refill
+                                </button>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </div>
                         <button
                           type="button"
@@ -435,6 +491,53 @@ export function SkinHairView() {
                     </select>
                   </label>
                 </div>
+                {prodCat === 'Medicine' || prodCat === 'Supplement' ? (
+                  <div className="grid grid-cols-2 gap-2 rounded-xl border border-cream-300/55 bg-cream-200/35 p-2.5">
+                    <label className="block text-[11px] font-medium text-[var(--ink-muted)]">
+                      Dose time
+                      <input
+                        type="time"
+                        value={prodTime}
+                        onChange={(e) => setProdTime(e.target.value)}
+                        className="mt-1 h-9 w-full rounded-lg border border-cream-300/80 bg-cream-50/75 px-2 text-xs text-brown-700"
+                      />
+                    </label>
+                    <label className="block text-[11px] font-medium text-[var(--ink-muted)]">
+                      Doses / day
+                      <input
+                        type="number"
+                        min="1"
+                        max="12"
+                        value={prodDose}
+                        onChange={(e) => setProdDose(e.target.value)}
+                        className="mt-1 h-9 w-full rounded-lg border border-cream-300/80 bg-cream-50/75 px-2 text-xs text-brown-700"
+                      />
+                    </label>
+                    <label className="block text-[11px] font-medium text-[var(--ink-muted)]">
+                      Stock count
+                      <input
+                        type="number"
+                        min="0"
+                        max="1000"
+                        value={prodStock}
+                        onChange={(e) => setProdStock(e.target.value)}
+                        placeholder="e.g. 30"
+                        className="mt-1 h-9 w-full rounded-lg border border-cream-300/80 bg-cream-50/75 px-2 text-xs text-brown-700"
+                      />
+                    </label>
+                    <label className="block text-[11px] font-medium text-[var(--ink-muted)]">
+                      Refill alert at
+                      <input
+                        type="number"
+                        min="1"
+                        max="200"
+                        value={prodRefillAt}
+                        onChange={(e) => setProdRefillAt(e.target.value)}
+                        className="mt-1 h-9 w-full rounded-lg border border-cream-300/80 bg-cream-50/75 px-2 text-xs text-brown-700"
+                      />
+                    </label>
+                  </div>
+                ) : null}
                 <Button type="submit" className="h-10 w-full rounded-xl pill-active hover:opacity-90">
                   <Plus size={15} /> Save product
                 </Button>

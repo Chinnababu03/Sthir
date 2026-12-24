@@ -23,7 +23,7 @@ export function LiquidSwitch({
 }: LiquidSwitchProps) {
   const isSm = size === 'sm'
   return (
-    <div className="flex items-center justify-between gap-4 rounded-2xl border border-cream-300/60 bg-cream-50/55 px-4 py-3.5 transition-colors hover:bg-cream-50/80">
+    <div className="mat-inset flex items-center justify-between gap-4 rounded-xl px-4 py-3.5 transition-colors">
       <div className="min-w-0">
         <p className={cn('font-medium text-brown-700', isSm ? 'text-xs' : 'text-sm')}>{label}</p>
         {description ? (

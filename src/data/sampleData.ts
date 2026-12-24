@@ -97,6 +97,7 @@ export function createEmptyState(): SanctuaryState {
       skyMode: 'auto',
       accent: 'sage',
       theme: 'pearl',
+      appearance: 'auto',
       fontStyle: 'studio',
       surfaceStyle: 'frost',
       vantaEffect: 'fog',

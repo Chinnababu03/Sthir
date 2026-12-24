@@ -21,12 +21,13 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { useDialogFocus } from '@/hooks/useDialogFocus'
 import { formatINR, formatShortDate, formatTime12h } from '@/lib/format'
 import { getLocalDateKey } from '@/lib/gamification'
+import { searchSavedRecords } from '@/lib/globalSearch'
 import { prefersReducedMotion } from '@/lib/motion'
 import { parseQuickCapture } from '@/lib/quickCapture'
 import { getThemeDefinition } from '@/lib/themes'
 import { cn } from '@/lib/utils'
 import { useSanctuary } from '@/store/SanctuaryContext'
-import type { RouteId } from '@/types'
+import type { GrowthTab, NotebookTab, RouteId } from '@/types'
 import { useLenisControl } from './LenisProvider'
 
 interface CommandItem {
@@ -41,10 +42,11 @@ interface CommandItem {
 interface CommandPaletteProps {
   open: boolean
   onClose: () => void
-  onNavigate: (route: RouteId) => void
+  onNavigate: (route: RouteId, tab?: NotebookTab | GrowthTab) => void
   onOpenCreate: () => void
   onOpenShortcuts?: () => void
   onOpenReview?: () => void
+  onOpenMonthlyReview?: () => void
 }
 
 export function CommandPalette({
@@ -54,6 +56,7 @@ export function CommandPalette({
   onOpenCreate,
   onOpenShortcuts,
   onOpenReview,
+  onOpenMonthlyReview,
 }: CommandPaletteProps) {
   const { state, actions } = useSanctuary()
   const { pause, resume } = useLenisControl()
@@ -110,6 +113,18 @@ export function CommandPalette({
             },
           ]
         : []),
+      ...(onOpenMonthlyReview
+        ? [
+            {
+              id: 'act-monthly-review',
+              group: 'Actions',
+              label: 'Monthly Review — Trends',
+              hint: 'Month',
+              icon: Calendar,
+              action: onOpenMonthlyReview,
+            },
+          ]
+        : []),
       ...(onOpenShortcuts
         ? [
             {
@@ -129,6 +144,7 @@ export function CommandPalette({
     actions,
     onNavigate,
     onOpenCreate,
+    onOpenMonthlyReview,
     onOpenReview,
     onOpenShortcuts,
     state.settings.sidebarCollapsed,
@@ -149,7 +165,15 @@ export function CommandPalette({
 
     const todayKey = getLocalDateKey()
     const parsed = parseQuickCapture(q, todayKey)
-    if (!parsed) return matches
+    const searchHits: CommandItem[] = searchSavedRecords(state, q).map((hit) => ({
+      id: hit.id,
+      group: hit.group,
+      label: hit.label,
+      hint: hit.hint,
+      icon: Search,
+      action: () => onNavigate(hit.route, hit.tab),
+    }))
+    if (!parsed) return [...matches, ...searchHits]
 
     let quickItem: CommandItem
     if (parsed.kind === 'expense') {
@@ -216,8 +240,8 @@ export function CommandPalette({
       }
     }
 
-    return [quickItem, ...matches]
-  }, [actions, commands, query])
+    return [quickItem, ...matches, ...searchHits]
+  }, [actions, commands, onNavigate, query, state])
 
   const clampedIdx = filtered.length > 0 ? Math.min(activeIdx, filtered.length - 1) : 0
   const activeOptionId = filtered[clampedIdx] ? `${listboxId}-${filtered[clampedIdx].id}` : undefined

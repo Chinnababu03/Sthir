@@ -4,9 +4,9 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { SegmentedPill } from '@/components/ui/segmented-pill'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
+import { useToday } from '@/hooks/useToday'
 import { getExpiryStatus, GROCERY_EXPIRY_WARN_DAYS } from '@/lib/expiry'
 import { formatFullDate } from '@/lib/format'
-import { getLocalDateKey } from '@/lib/gamification'
 import { cn } from '@/lib/utils'
 import { GROCERY_CATEGORIES } from '@/lib/validation'
 import { useSanctuary } from '@/store/SanctuaryContext'
@@ -19,7 +19,7 @@ export function GroceriesView() {
   const { state, actions } = useSanctuary()
   const rootRef = useRef<HTMLDivElement | null>(null)
   useRouteMotion(rootRef)
-  const [todayKey] = useState(() => getLocalDateKey())
+  const todayKey = useToday()
   const [tab, setTab] = useState<'list' | 'pantry'>('list')
   const [filter, setFilter] = useState<'All' | GroceryCategory>('All')
   const [label, setLabel] = useState('')

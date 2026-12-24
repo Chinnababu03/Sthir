@@ -15,16 +15,26 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { CairnIllustration } from '@/components/illustrations/CairnIllustration'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Modal } from '@/components/ui/modal'
 import { ProgressRing } from '@/components/ui/progress-ring'
 import { FocusTimerCard } from '@/components/widgets/FocusTimerCard'
-import { WeeklyReviewModal } from '@/components/widgets/WeeklyReviewModal'
 import { useRouteMotion } from '@/hooks/useRouteMotion'
+import { useToday } from '@/hooks/useToday'
 import { getExpiringAlerts } from '@/lib/expiry'
+import { getRefillAlerts } from '@/lib/recurrence'
+
+const WeeklyReviewModal = lazy(() =>
+  import('@/components/widgets/WeeklyReviewModal').then((m) => ({ default: m.WeeklyReviewModal })),
+)
+const MonthlyReviewModal = lazy(() =>
+  import('@/components/widgets/MonthlyReviewModal').then((m) => ({
+    default: m.MonthlyReviewModal,
+  })),
+)
 import { prefersReducedMotion } from '@/lib/motion'
 import {
   addDaysToDateKey,
@@ -35,10 +45,10 @@ import {
   getWeekRange,
   parseIsoDateSafe,
 } from '@/lib/format'
-import { calculateDayPillars, getLocalDateKey, type PillarStatus } from '@/lib/gamification'
+import { calculateDayPillars, type PillarStatus } from '@/lib/gamification'
 import { cn } from '@/lib/utils'
 import { useSanctuary } from '@/store/SanctuaryContext'
-import type { EnergyLevel, MoodOption, RouteId } from '@/types'
+import type { EnergyLevel, MoodOption, RecurrenceRule, RouteId } from '@/types'
 
 const MOOD_OPTIONS: { id: MoodOption; label: string }[] = [
   { id: 'rough', label: 'Heavy' },
@@ -58,7 +68,7 @@ interface TodayViewProps {
 
 export function TodayView({ onNavigate }: TodayViewProps) {
   const { state, actions, meta } = useSanctuary()
-  const [todayKey] = useState(() => getLocalDateKey())
+  const todayKey = useToday()
   const [selectedDate, setSelectedDate] = useState(todayKey)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const heroCardRef = useRef<HTMLDivElement | null>(null)
@@ -80,6 +90,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
   const [reminderOpen, setReminderOpen] = useState(false)
   const [remTitle, setRemTitle] = useState('')
   const [remDue, setRemDue] = useState('')
+  const [remRecurrence, setRemRecurrence] = useState<RecurrenceRule>('none')
 
   const [habitOpen, setHabitOpen] = useState(false)
   const [habLabel, setHabLabel] = useState('')
@@ -91,6 +102,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
   const [templateOpen, setTemplateOpen] = useState(false)
   const [tplName, setTplName] = useState('')
   const [reviewOpen, setReviewOpen] = useState(false)
+  const [monthlyOpen, setMonthlyOpen] = useState(false)
   const [isEvening] = useState(() => {
     const now = new Date()
     return now.getHours() > 19 || (now.getHours() === 19 && now.getMinutes() >= 30)
@@ -104,6 +116,10 @@ export function TodayView({ onNavigate }: TodayViewProps) {
   const expiringAlerts = useMemo(
     () => getExpiringAlerts(state, todayKey),
     [state, todayKey],
+  )
+  const refillAlerts = useMemo(
+    () => getRefillAlerts(state.skinHair.products),
+    [state.skinHair.products],
   )
   const weekDaysMeta = useMemo(
     () =>
@@ -289,9 +305,14 @@ export function TodayView({ onNavigate }: TodayViewProps) {
   function handleAddReminder(e: FormEvent) {
     e.preventDefault()
     if (!remTitle.trim()) return
-    actions.addReminder({ title: remTitle, dueDate: remDue || undefined })
+    actions.addReminder({
+      title: remTitle,
+      dueDate: remDue || undefined,
+      recurrence: remRecurrence,
+    })
     setRemTitle('')
     setRemDue('')
+    setRemRecurrence('none')
     setReminderOpen(false)
   }
 
@@ -344,7 +365,15 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                 className="inline-flex items-center gap-1 rounded-full bg-cream-200/75 px-2.5 py-0.5 text-[10.5px] font-medium text-[var(--ink-muted)] transition-colors hover:text-brown-700 cursor-pointer"
               >
                 <Sparkles size={11} />
-                <span>Weekly review</span>
+                <span>Weekly</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMonthlyOpen(true)}
+                className="inline-flex items-center gap-1 rounded-full bg-cream-200/75 px-2.5 py-0.5 text-[10.5px] font-medium text-[var(--ink-muted)] transition-colors hover:text-brown-700 cursor-pointer"
+              >
+                <Calendar size={11} />
+                <span>Monthly</span>
               </button>
             </p>
             <h1 className="font-serif text-3xl font-medium tracking-tight text-brown-700 sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
@@ -548,8 +577,8 @@ export function TodayView({ onNavigate }: TodayViewProps) {
         </div>
       </div>
 
-      {/* Proactive Expiry Alert Banner (only shown when groceries or skincare products are near/past expiry) */}
-      {expiringAlerts.length > 0 ? (
+      {/* Proactive Expiry & Refill Alert Banner */}
+      {expiringAlerts.length > 0 || refillAlerts.length > 0 ? (
         <div
           role="status"
           className="glass-chrome flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
@@ -557,15 +586,28 @@ export function TodayView({ onNavigate }: TodayViewProps) {
           <div className="flex min-w-0 items-center gap-2.5 text-xs text-brown-700">
             <AlertTriangle size={15} className="shrink-0 text-amber-600 dark:text-amber-400" />
             <span className="truncate">
-              <strong className="font-semibold">
-                {expiringAlerts.length} {expiringAlerts.length === 1 ? 'item' : 'items'}
-              </strong>{' '}
-              expired or expiring soon:{' '}
-              {expiringAlerts
-                .slice(0, 2)
-                .map((a) => `${a.name} (${a.label})`)
-                .join(', ')}
-              {expiringAlerts.length > 2 ? ` +${expiringAlerts.length - 2} more` : ''}
+              {expiringAlerts.length > 0 ? (
+                <>
+                  <strong className="font-semibold">
+                    {expiringAlerts.length} {expiringAlerts.length === 1 ? 'item' : 'items'}
+                  </strong>{' '}
+                  expiring:{' '}
+                  {expiringAlerts
+                    .slice(0, 2)
+                    .map((a) => `${a.name} (${a.label})`)
+                    .join(', ')}
+                </>
+              ) : null}
+              {expiringAlerts.length > 0 && refillAlerts.length > 0 ? ' · ' : null}
+              {refillAlerts.length > 0 ? (
+                <>
+                  <strong className="font-semibold">{refillAlerts.length} refill</strong>:{' '}
+                  {refillAlerts
+                    .slice(0, 2)
+                    .map((r) => `${r.name} (${r.stockCount} left)`)
+                    .join(', ')}
+                </>
+              ) : null}
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -575,16 +617,16 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                 onClick={() => onNavigate('groceries')}
                 className="rounded-full bg-amber-500/20 px-3 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-500/30 dark:text-amber-200 cursor-pointer"
               >
-                View Groceries
+                Groceries
               </button>
             ) : null}
-            {expiringAlerts.some((a) => a.kind === 'product') ? (
+            {expiringAlerts.some((a) => a.kind === 'product') || refillAlerts.length > 0 ? (
               <button
                 type="button"
                 onClick={() => onNavigate('skin-hair')}
                 className="rounded-full bg-amber-500/20 px-3 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-500/30 dark:text-amber-200 cursor-pointer"
               >
-                View Skin &amp; Hair
+                Care &amp; Meds
               </button>
             ) : null}
           </div>
@@ -592,7 +634,7 @@ export function TodayView({ onNavigate }: TodayViewProps) {
       ) : null}
 
       {/* Row 1: Balanced 3-Column Bento Grid (Schedule | Check-ins | Focus + Quick Note) */}
-      <div data-motion="stagger" className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+      <div data-motion="stagger" className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12 lg:gap-5">
         {/* Column 1: Schedule timeline */}
         <Card className="lg:col-span-5 flex flex-col">
           <div className="flex items-center justify-between gap-2">
@@ -858,6 +900,74 @@ export function TodayView({ onNavigate }: TodayViewProps) {
             </div>
           </div>
 
+          {/* Scheduled medicines & supplements quick dose check */}
+          {state.skinHair.products.some(
+            (p) =>
+              (p.category === 'Medicine' || p.category === 'Supplement') &&
+              (p.dosePerDay || p.scheduleTime),
+          ) ? (
+            <div className="border-t border-cream-300/60 pt-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-brown-700">Medicines &amp; doses</span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('skin-hair')}
+                  className="text-[11px] font-medium text-[var(--accent-deep)] hover:underline cursor-pointer"
+                >
+                  Shelf
+                </button>
+              </div>
+              <div className="mt-2 space-y-1.5">
+                {state.skinHair.products
+                  .filter(
+                    (p) =>
+                      (p.category === 'Medicine' || p.category === 'Supplement') &&
+                      (p.dosePerDay || p.scheduleTime),
+                  )
+                  .slice(0, 4)
+                  .map((med) => {
+                    const taken = med.doseLog?.[selectedDate] ?? 0
+                    const goal = med.dosePerDay ?? 1
+                    const done = taken >= goal
+                    return (
+                      <div
+                        key={med.id}
+                        className="mat-inset flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5"
+                      >
+                        <div className="min-w-0">
+                          <p
+                            className={cn(
+                              'truncate text-xs font-medium',
+                              done ? 'line-through text-[var(--ink-muted)]' : 'text-brown-700',
+                            )}
+                          >
+                            {med.name}
+                          </p>
+                          {med.scheduleTime ? (
+                            <p className="font-metric text-[10px] text-[var(--ink-muted)]">
+                              {formatTime12h(med.scheduleTime)}
+                            </p>
+                          ) : null}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => actions.logProductDose(med.id, selectedDate)}
+                          className={cn(
+                            'font-metric shrink-0 rounded-lg px-2 py-1 text-[10.5px] font-medium transition-colors cursor-pointer',
+                            done
+                              ? 'status-accent'
+                              : 'bg-cream-200/80 text-brown-700 hover:bg-[var(--accent-soft)]',
+                          )}
+                        >
+                          {taken}/{goal}
+                        </button>
+                      </div>
+                    )
+                  })}
+              </div>
+            </div>
+          ) : null}
+
           {/* Skin & hair preview */}
           <div className="border-t border-cream-300/60 pt-4">
             <div className="flex items-center justify-between">
@@ -1014,9 +1124,13 @@ export function TodayView({ onNavigate }: TodayViewProps) {
                       <p className={cn('text-xs font-medium', rem.completed ? 'line-through text-[var(--ink-muted)]' : 'text-brown-700')}>
                         {rem.title}
                       </p>
-                      {rem.dueDate ? (
+                      {rem.dueDate || (rem.recurrence && rem.recurrence !== 'none') ? (
                         <p className="font-metric text-[10px] text-[var(--ink-muted)]">
-                          Due {formatFullDate(rem.dueDate)}
+                          {rem.dueDate ? `Due ${formatFullDate(rem.dueDate)}` : ''}
+                          {rem.dueDate && rem.recurrence && rem.recurrence !== 'none' ? ' · ' : ''}
+                          {rem.recurrence && rem.recurrence !== 'none'
+                            ? `Repeats ${rem.recurrence}`
+                            : ''}
                         </p>
                       ) : null}
                     </div>
@@ -1177,12 +1291,26 @@ export function TodayView({ onNavigate }: TodayViewProps) {
             maxLength={120}
             className="w-full rounded-2xl border border-cream-300 bg-cream-50/80 px-3.5 py-2.5 text-sm"
           />
-          <input
-            type="date"
-            value={remDue}
-            onChange={(e) => setRemDue(e.target.value)}
-            className="w-full rounded-2xl border border-cream-300 bg-cream-50/80 px-3.5 py-2.5 text-sm"
-          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="date"
+              value={remDue}
+              onChange={(e) => setRemDue(e.target.value)}
+              className="w-full rounded-xl border border-cream-300 bg-cream-50/80 px-3 py-2.5 text-sm"
+            />
+            <select
+              value={remRecurrence}
+              onChange={(e) => setRemRecurrence(e.target.value as RecurrenceRule)}
+              aria-label="Reminder repeat"
+              className="w-full rounded-xl border border-cream-300 bg-cream-50/80 px-3 py-2.5 text-sm"
+            >
+              <option value="none">One-time</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+            </select>
+          </div>
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="ghost" onClick={() => setReminderOpen(false)}>
               Cancel
@@ -1292,7 +1420,14 @@ export function TodayView({ onNavigate }: TodayViewProps) {
         </div>
       </Modal>
 
-      <WeeklyReviewModal open={reviewOpen} onClose={() => setReviewOpen(false)} />
+      <Suspense fallback={null}>
+        {reviewOpen ? (
+          <WeeklyReviewModal open={reviewOpen} onClose={() => setReviewOpen(false)} />
+        ) : null}
+        {monthlyOpen ? (
+          <MonthlyReviewModal open={monthlyOpen} onClose={() => setMonthlyOpen(false)} />
+        ) : null}
+      </Suspense>
     </div>
   )
 }
